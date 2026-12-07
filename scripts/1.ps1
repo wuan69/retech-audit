@@ -1,14 +1,17 @@
-$ErrorActionPreference = "Stop"
-$branch = (git config --local --get workflow.branch).Trim()
-if (!$branch) { throw "Chua cau hinh nhanh. Chay: git config --local workflow.branch 'ten-nhanh'" }
-if (git status --porcelain) { throw "Con code chua commit! Hay chay .\scripts\3.ps1 truoc." }
+$inputBranch = Read-Host "Nhap ten nhanh muon lam viec (vi du: feat/ai-engine)"
+if ([string]::IsNullOrWhiteSpace($inputBranch)) {
+    Write-Host "[LOI] Ten nhanh khong duoc de trong!" -ForegroundColor Red
+    exit 1
+}
 
-git fetch origin
-git switch main
-git pull --ff-only origin main
+$branch = $inputBranch.Trim()
+git config --local workflow.branch "$branch"
 
 git show-ref --verify --quiet "refs/heads/$branch"
-if ($LASTEXITCODE -eq 0) { git switch $branch } else { git switch -c $branch }
+if ($LASTEXITCODE -eq 0) {
+    git switch $branch
+} else {
+    git switch -c $branch
+}
 
-git merge main
-Write-Host "`n[OK] Da dong bo xong! Ban dang o nhanh: $branch" -ForegroundColor Green
+Write-Host "`n[OK] Da cau hinh va chuyen sang nhanh: $branch" -ForegroundColor Green

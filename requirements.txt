@@ -1,0 +1,10 @@
+fastapi
+uvicorn[standard]
+python-multipart
+pydantic
+python-dotenv
+google-genai
+opencv-python-headless
+pillow
+pandas
+qrcode[pil]
