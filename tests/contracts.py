@@ -1,0 +1,50 @@
+# tests/contracts.py
+# FILE HỢP ĐỒNG DỮ LIỆU DÙNG CHUNG CHO CẢ 3 THÀNH VIÊN
+
+# 1. Dữ liệu từ Frontend (KTPM) + Test phần cứng (KHMT 2) gửi lên Backend
+MOCK_CLIENT_INPUT = {
+    "phone_model": "iPhone 13 128GB",
+    "screen_touch_ok": True,          # True = cảm ứng mượt, False = liệt điểm
+    "screen_dead_pixel": False,       # True = có điểm chết/ám màn
+    "speaker_mic_ok": True,           # True = loa/mic bình thường
+    "gyro_gps_ok": True               # True = cảm biến hoạt động
+}
+
+# 2. Dữ liệu từ AI Soi vỏ 4 góc (KHMT 1) trả về cho KHMT 2
+MOCK_AI_EXTERIOR_RESULT = {
+    "grade": "B",                     # Chỉ nhận: "A", "B", hoặc "C"
+    "defects": [
+        "Trầy xước nhẹ ở viền dưới gần cổng sạc",
+        "Mặt lưng có 1 vết xước lông mèo nhỏ"
+    ],
+    "confidence": 0.92
+}
+
+# 3. Dữ liệu từ AI Đọc Pin, Linh kiện & Log lỗi iPhone (KHMT 1 - Bạn) trả về cho KHMT 2
+MOCK_AI_BATTERY_RESULT = {
+    "battery_health_percent": 82,     # Số nguyên từ 0 - 100 (hoặc None nếu không đọc được)
+    "is_genuine_parts": True,         # False nếu hiện "Linh kiện không xác định"
+    "has_panic_full": False,          # True nếu ảnh Dữ liệu phân tích có dòng panic-full
+    "has_reset_counter": True,        # True nếu ảnh Dữ liệu phân tích có dòng ResetCounter
+    "raw_warning_text": "Ghi nhận nhật ký ResetCounter (cần kiểm tra chi tiết Boot failure count)"
+}
+
+# 4. Dữ liệu trọn gói từ Backend (KHMT 2) trả về cho Web (KTPM) hiển thị
+MOCK_FINAL_API_RESPONSE = {
+    "audit_id": "RT-20261207-001",
+    "phone_model": "iPhone 13 128GB",
+    "original_market_price": 10500000,
+    "suggested_price": 8850000,
+    "price_deductions": [
+        {"reason": "Ngoại quan Grade B (trầy viền nhẹ)", "amount": -800000},
+        {"reason": "Pin còn 82% (gần ngưỡng thay pin)", "amount": -850000}
+    ],
+    "overall_grade": "B",
+    "battery_health": 82,
+    "is_genuine_parts": True,
+    "hardware_summary": "Cảm ứng, Màn hình, Loa/Mic, Cảm biến: Đạt chuẩn",
+    "system_log_note": "Ghi nhận nhật ký ResetCounter (cần kiểm tra chi tiết Boot failure count)",
+    "co2_saved_kg": 68.5,
+    "qr_code_base64": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
+    "ai_advice": "Máy còn nguyên bản, hoạt động ổn định. Nên thay pin mới (chi phí khoảng 800k) để đạt hiệu năng tối ưu."
+}
