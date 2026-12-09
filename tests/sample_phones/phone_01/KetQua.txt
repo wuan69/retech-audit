@@ -1,0 +1,28 @@
+=== KIỂM TRA BỘ ẢNH: D:\Inno Green\retech-audit\tests\sample_phones\phone_01 ===
+
+--- 1. Kiểm tra độ nét & độ sáng (OpenCV) ---
+[ĐẠT] front.jpg: Ảnh đạt chuẩn chất lượng. (Nét: 18.73, Sáng: 158.79)
+[ĐẠT] back.jpg: Ảnh đạt chuẩn chất lượng. (Nét: 9.97, Sáng: 164.33)
+[ĐẠT] left.jpg: Ảnh đạt chuẩn chất lượng. (Nét: 8.07, Sáng: 137.43)
+[ĐẠT] right.jpg: Ảnh đạt chuẩn chất lượng. (Nét: 10.21, Sáng: 137.98)
+
+--- 2. AI Soi lỗi ngoại quan 4 góc (Gemini Vision) ---
+{
+  "grade": "B",
+  "defects": [
+    "Trầy xước nhẹ ở cạnh viền",
+    "Có vết bẩn hoặc xước nhẹ ở mặt lưng"
+  ],
+  "confidence": 0.85
+}
+[OK] Kết quả ngoại quan khớp 100% với contracts.py!
+
+--- 3. AI Đọc tình trạng Pin & Log hệ thống (Gemini OCR) ---
+{
+  "battery_health_percent": 68,
+  "is_genuine_parts": true,
+  "has_panic_full": false,
+  "has_reset_counter": false,
+  "raw_warning_text": "Tình trạng pin của bạn đã bị xuống cấp nghiêm trọng."
+}
+[OK] Kết quả Pin/Log khớp 100% với contracts.py!
