@@ -1,0 +1,13 @@
+{
+  "version": 2,
+  "battery_full_at": 80,
+  "battery_zero_at": 90,
+  "grade_b_pct": 7,
+  "grade_c_pct": 15,
+  "display_pct": 60,
+  "touch_pct": 100,
+  "audio_pct": 100,
+  "sensor_pct": 100,
+  "parts_pct": 10,
+  "verified_model_costs_vnd": {}
+}

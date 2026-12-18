@@ -1,0 +1,83 @@
+"""KHMT2 adapter. No external calls in replay mode."""
+import json
+import os
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from fastapi import HTTPException
+from PIL import Image
+from pydantic import ValidationError
+
+from backend.schemas import AIExteriorResult, AIBatteryResult
+from backend.services.pricing_engine import ROOT, DEMO_CSV, load_phone_price, calculate_final_audit
+
+SAMPLE = ROOT / "tests/sample_phones/phone_01"
+FIELDS = ("front", "back", "left", "right", "battery")
+LIMIT = 10 * 1024 * 1024
+
+
+def save_image(upload, name, folder):
+    source = upload.file
+    source.seek(0)
+    data = source.read(LIMIT + 1)
+    if len(data) > LIMIT:
+        raise HTTPException(413, f"{name} vượt 10 MiB.")
+    target = folder / (name + ".jpg")
+    target.write_bytes(data)
+    try:
+        with Image.open(target, formats=["JPEG", "PNG"]) as im:
+            if im.width * im.height > 20_000_000 or getattr(im, "n_frames", 1) != 1:
+                raise HTTPException(413, f"{name} cần là ảnh tĩnh tối đa 20 MP.")
+            im.load()
+            fmt = im.format
+    except (OSError, SyntaxError, ValueError, Image.DecompressionBombError) as exc:
+        raise HTTPException(422, f"{name} cần là ảnh JPEG hoặc PNG hợp lệ.") from exc
+    if fmt == "PNG":
+        target = target.rename(target.with_suffix(".png"))
+    return target
+
+
+def replay(paths):
+    from backend.ai_engine import validate_image
+    for name, path in zip(FIELDS, paths):
+        if path.read_bytes() != (SAMPLE / (name + ".jpg")).read_bytes():
+            raise HTTPException(422, f"Replay chỉ nhận đúng ảnh phone_01/{name}.jpg.")
+    for path in paths[:4]:
+        if not validate_image(str(path))["is_valid"]:
+            raise HTTPException(422, f"OpenCV từ chối {path.stem}.")
+    # Read the two JSON objects from the original KHMT1 console transcript.
+    text = (SAMPLE / "KetQua.txt").read_text(encoding="utf-8-sig")
+    decoder = json.JSONDecoder()
+    exterior, end = decoder.raw_decode(text, text.index("{"))
+    battery, _ = decoder.raw_decode(text, text.index("{", end))
+    return {"exterior": exterior, "battery": battery}
+
+
+def analyze(paths):
+    from backend.ai_engine import analyze_phone_images
+    try:
+        return analyze_phone_images([str(p) for p in paths[:4]], [str(paths[4])])
+    except Exception as exc:
+        if isinstance(exc, ValueError) and str(exc).startswith("Ảnh không đạt chuẩn"):
+            raise HTTPException(422, "Ảnh ngoại quan không đạt yêu cầu độ sáng hoặc độ nét.") from exc
+        raise HTTPException(502, "AI không trả được kết quả. Kiểm tra key, model và hạn mức.") from exc
+
+
+def process_images(client, uploads, mode):
+    if mode not in ("real", "replay"):
+        raise HTTPException(503, "Chọn AUDIT_MODE=replay hoặc real trên server.")
+    if mode == "real" and not os.getenv("GEMINI_API_KEY", "").strip():
+        raise HTTPException(503, "Chưa cấu hình GEMINI_API_KEY trên server.")
+    load_phone_price(client.phone_model, DEMO_CSV)
+    try:
+        with TemporaryDirectory(prefix="retech-") as tmp:
+            paths = [save_image(f, n, Path(tmp)) for f, n in zip(uploads, FIELDS)]
+            result = replay(paths) if mode == "replay" else analyze(paths)
+            exterior = AIExteriorResult.model_validate(result["exterior"])
+            battery = AIBatteryResult.model_validate(result["battery"])
+    except (ImportError, OSError) as exc:
+        raise HTTPException(503, "Kiểm tra thư viện, bộ ảnh mẫu và thư mục tạm.") from exc
+    except (KeyError, TypeError, ValidationError, ValueError) as exc:
+        raise HTTPException(502, "Dữ liệu AI hoặc KetQua.txt không đúng cấu trúc.") from exc
+    return calculate_final_audit(client.model_dump(), exterior.model_dump(), battery.model_dump(),
+                                 price_csv=DEMO_CSV, source=mode)

@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="vi">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="ReTech">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>ReTech | KHMT2 Sandbox</title>
+<style>
+*{box-sizing:border-box}body{font:16px/1.55 system-ui,sans-serif;margin:0;background:#f4f7f5;color:#17352b}main{max-width:760px;margin:auto;padding:20px}h1{font-size:1.6rem;line-height:1.2}h2{font-size:1.1rem;margin:0}small{font-size:.85rem;color:#52675c}p{margin:.55em 0}.rt-step,.panel{background:white;border:1px solid #dbe6df;border-radius:12px;padding:16px;margin:14px 0}button,select{font:inherit;border:1px solid #acc9b8;border-radius:8px;background:white;color:#16452f;padding:10px 13px;margin:4px 4px 4px 0;cursor:pointer;min-height:44px}button:disabled{opacity:.45;cursor:default}.primary{background:#18613e;color:white;border-color:#18613e}.notice{background:#fff3cf;color:#644b10;padding:12px;border-radius:8px}pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:.85rem;background:#edf4ef;padding:12px;border-radius:8px}img{max-width:220px;width:100%;height:auto}#response{max-height:340px;overflow:auto}.rt-overlay button{justify-self:start;background:white;color:#17352b}.rt-overlay p{font-weight:bold}
+main{padding-top:calc(20px + env(safe-area-inset-top));padding-bottom:calc(20px + env(safe-area-inset-bottom));padding-inline:calc(20px + max(env(safe-area-inset-left),env(safe-area-inset-right)))}
+.choices{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:10px;margin-bottom:12px}summary{cursor:pointer;color:#12694f;font-weight:600}progress{accent-color:#19734b;max-width:50%}
+#card{border:1px solid #c8e0d4;border-radius:16px;overflow:hidden;overflow-wrap:anywhere;margin:12px 0}#card header{background:#103c34;padding:18px;color:white}#card small,#price{color:#a8efc5}#price{font-size:1.8rem;display:block}#audit{font:13px monospace}.body{padding:14px}
+#breakdown>div{display:flex;justify-content:space-between;gap:8px;border-top:1px solid #dbe6df;padding:9px 0;font-size:.9rem}#breakdown b{white-space:nowrap}#breakdown>div:last-child,#carbon{background:#e1f5e8;padding:10px;border-radius:8px;margin-bottom:16px}#qr{max-width:420px}a{color:#14634b;margin-right:12px}
+@media print{body *{visibility:hidden}#card,#card *{visibility:visible}#card{position:absolute;top:0;left:0;width:100%;font-size:12px}#card header,#card small,#price{color:black}#qr{max-width:270px}#card a,#print{display:none}main>*:not(:last-child){display:none}}
+input[type=file]{display:block;max-width:100%;margin:8px 0 16px}#model{font-size:1.35rem}#identity{color:#296348}
+</style></head>
+<body><main><header><p>RETECH AUDIT / KHMT 2 · 1.6</p><h1>Sandbox kiểm tra phần cứng</h1><p class="notice">Bản DEMO. Giá và CO₂ dùng dữ liệu mẫu. Bài test trình duyệt không thay thế kiểm định của kỹ thuật viên.</p></header>
+<section class="panel">
+<small>THIẾT BỊ KIỂM ĐỊNH</small>
+<h2 id="model">Đang kết nối…</h2>
+<p id="identity" role="status"></p>
+<div id="upload" hidden>
+<label>Ảnh Giới thiệu có tên kiểu máy và tổng dung lượng
+<input id="info" type="file" accept="image/jpeg,image/png"></label>
+<p>Che số sê-ri, IMEI và thông tin cá nhân. Chỉ gửi ảnh khi bạn đồng ý cho dịch vụ AI phân tích.</p>
+</div>
+<button id="start" disabled>Tạo phiên</button>
+<p id="secure"></p></section>
+<div id="hardware" hidden></div>
+<section class="panel" id="results" hidden>
+<div id="photos" hidden><h2>Ảnh kiểm định</h2>
+<p id="photoHint"></p>
+<div id="files"></div></div>
+<h2 id="summary">Tiến độ kiểm tra</h2>
+<p id="status" aria-live="polite"></p>
+<details><summary>Dữ liệu gửi đi</summary><pre id="input"></pre></details>
+<p><label><input type="checkbox" id="share"> Tạo QR mở hộ chiếu tạm thời nếu máy chủ hỗ trợ</label></p>
+<small>Ai có liên kết đều xem được kết quả trong tối đa 30 phút. Nếu tắt, QR chứa văn bản.</small>
+<p><button id="submit" class="primary" disabled>Định giá bằng kết quả test</button></p>
+<details id="examples" open><summary>So sánh bằng dữ liệu mẫu</summary>
+<p>Giữ nguyên ngoại quan B, pin 82%. Lỗi dưới đây chỉ áp dụng khi bấm nút chạy mẫu.</p>
+<div class="choices">
+<label><input type="checkbox" id="badTouch"> Liệt cảm ứng</label>
+<label><input type="checkbox" id="badScreen"> Ám màn</label>
+<label><input type="checkbox" id="badAudio"> Lỗi loa/mic</label>
+<label><input type="checkbox" id="badSensor"> Lỗi cảm biến</label>
+</div>
+<button id="mock">Chạy API bằng mock (không phải test máy)</button></details>
+<p id="apiStatus" role="status"></p>
+<article id="card" hidden>
+<header><small>RETECH / HỘ CHIẾU THIẾT BỊ XANH · DEMO</small>
+<h2 id="device"></h2><div id="source"></div><strong id="price"></strong><div id="audit"></div></header>
+<div class="body"><p id="spec"></p><p id="hardwareResult"></p><p id="cameraResult" hidden></p>
+<div id="breakdown"></div><h2>Khả năng tái sử dụng</h2>
+<p id="advice"></p><p id="carbon"></p>
+<img id="qr" hidden alt="Mã QR hộ chiếu demo">
+<p id="qrHint"></p>
+<a id="open" hidden rel="noreferrer" target="_blank">Mở hộ chiếu</a>
+<a id="download">Lưu QR</a> <button id="print">In / Lưu PDF</button>
+</div></article>
+<details><summary>JSON kết quả</summary><pre id="response"></pre></details>
+</section></main>
+<script src="../../frontend/assets/hardware_test.js?v=160"></script>
+<script>
+const $=id=>document.getElementById(id);
+const mock={screen_touch_ok:true,screen_dead_pixel:false,speaker_mic_ok:true,gyro_gps_ok:true};
+const money=x=>x.toLocaleString("vi-VN")+" đ";
+let tester, busy=false, revision=0, device=null, mode=null, deadline;
+const fields=["front","back","left","right","battery"];
+fields.forEach((id,i)=>{
+  const label=document.createElement("label"), file=document.createElement("input");
+  label.textContent=["Mặt trước","Mặt sau","Cạnh trái","Cạnh phải","Tình trạng pin"][i];
+  file.type="file"; file.accept="image/jpeg,image/png"; file.id=id;
+  label.append(file); $("files").append(label);
+});
+function endSession(message){
+  clearTimeout(deadline);
+  device=null;
+  if(tester){ tester.destroy(); tester=null; }
+  $("hardware").hidden=$("results").hidden=true;
+  $("model").textContent="Chưa khóa dòng máy";
+  $("identity").textContent=message;
+  $("start").disabled=false;
+  $("start").textContent=mode==="real"?"Đọc ảnh và khóa dòng máy":"Tạo phiên mẫu";
+  $("upload").hidden=mode!=="real";
+  for(const input of document.querySelectorAll("input")){
+    if(input.type==="checkbox")input.checked=false;
+    if(input.type==="file")input.value="";
+  }
+  $("qr").removeAttribute("src");
+  $("open").removeAttribute("href"); $("download").removeAttribute("href");
+  invalidate();
+}
+async function begin(){
+  if(busy)return;
+  const previous=device?.session_id;
+  const headers=previous?{"X-Device-Session":previous}:{};
+  const body=new FormData();
+  if(mode==="real"){
+    if(!$("info").files.length){$("identity").textContent="Hãy chọn ảnh Giới thiệu.";return;}
+    body.append("info",$("info").files[0]);
+  }
+  if(previous)endSession("");
+  $("start").disabled=true;
+  $("identity").textContent="Đang tạo phiên…";
+  try{
+    const res=await fetch("/api/v1/device-session",{method:"POST",headers,body});
+    const data=await res.json();
+    if(!res.ok)throw new Error(data.detail || "Không tạo được phiên.");
+    if(!data.session_id||!data.phone_model||data.source!==mode)throw new Error("Máy chủ đã đổi chế độ. Tải lại trang.");
+    endSession("");
+    device=Object.freeze(data);
+    $("model").textContent=device.phone_model;
+    $("identity").textContent=(mode==="real"?"Đã khóa theo ảnh OCR. Chưa xác thực máy vật lý.":"Đã khóa theo dữ liệu mẫu. Chưa nhận diện điện thoại bạn đang dùng.")+
+      " Phiên có hiệu lực "+Math.floor(data.expires_in/60)+" phút.";
+    $("start").textContent="Đổi máy · Tạo phiên mới";
+    $("upload").hidden=true;
+    $("hardware").hidden=$("results").hidden=false;
+    $("photos").hidden=mode==="mock"; $("examples").hidden=mode!=="mock";
+    $("photoHint").textContent=mode==="real"?"Khi định giá, 5 ảnh này sẽ được gửi cho AI phân tích.":"Chỉ dùng đúng 5 ảnh mẫu phone_01.";
+    $("submit").textContent=mode==="mock"?"Định giá bằng kết quả test":"Gửi 5 ảnh và định giá";
+    tester=new ReTechHardware.HardwareTest($("hardware"),invalidate);
+    refresh();
+    deadline=setTimeout(()=>endSession("Phiên đã hết hạn. Hãy tạo phiên mới."),device.expires_in*1000);
+  }catch(e){endSession(e.message);}
+  finally{$("start").disabled=false;}
+}
+$("start").onclick=async()=>{
+  if(device && !confirm("Tạo phiên mới sẽ xóa kết quả và bản thu trên trang. Tiếp tục?"))return;
+  if(device && mode==="real"){
+    const res=await fetch("/api/v1/device-session",{method:"DELETE",headers:{"X-Device-Session":device.session_id}}).catch(()=>null);
+    if(!res?.ok){$("identity").textContent="Không đóng được phiên. Kiểm tra mạng rồi thử lại.";return;}
+    endSession("Chọn ảnh của thiết bị mới.");return;
+  }
+  if(!mode)await init();else await begin();
+};
+async function init(){
+  try{
+    const health=await (await fetch("/health",{cache:"no-store"})).json();
+    mode=health.audit_mode;
+    if(mode==="real" && !health.device_ocr_ready){
+      $("model").textContent="Chưa có OCR thông tin thiết bị";
+      $("identity").textContent="Đang chờ KHMT1. Chạy start_demo để thử phiên mẫu.";
+      return;
+    }
+    if(mode==="real")endSession("Cần OCR từ KHMT1 và bảng giá đúng dòng máy.");
+    else await begin();
+  }catch{endSession("Không kết nối được server. Hãy mở qua đường dẫn của start_demo.");}
+}
+function refresh(){
+  if(!tester)return;
+  const count=Object.values(tester.getStatus()).filter(x=>x!==null).length;
+  $("summary").textContent=`Đã có kết quả ${count}/6 mục chính · Camera ${Object.values(tester.getCameraStatus()).filter(x=>x!==null).length}/2`;
+  try{
+    const data=tester.getClientInput(device.phone_model);
+    $("input").textContent=JSON.stringify(data,null,2);
+    $("status").textContent="Đã đủ 6 mục để định giá. Camera được báo cáo riêng trên máy.";
+    $("submit").disabled=busy;
+  }catch(error){
+    $("input").textContent="Chưa đủ kết quả.";
+    $("status").textContent=error.message;
+    $("submit").disabled=true;
+  }
+}
+function invalidate(){
+  revision++;
+  $("card").hidden=true; $("response").textContent=""; $("apiStatus").textContent="";
+  refresh();
+}
+init();
+$("secure").textContent=isSecureContext?"Kết nối hỗ trợ yêu cầu quyền camera, mic, cảm biến và định vị.":"HTTP LAN · Dùng HTTPS để kiểm tra camera, mic, cảm biến và định vị trên điện thoại.";
+for(const el of document.querySelectorAll("select, input")) el.onchange=invalidate;
+function render(r,path,kind,local){
+  const {qr_code_base64,...rest}=r;
+  $("response").textContent=JSON.stringify(rest,null,2);
+  $("device").textContent=r.phone_model;
+  $("source").textContent=kind;
+  $("price").textContent=money(r.suggested_price);
+  $("audit").textContent=r.audit_id;
+  $("spec").textContent=`Ngoại quan ${r.overall_grade} · Pin ${r.battery_health==null?"chưa rõ":r.battery_health+"%"} · ${r.is_genuine_parts?"Không ghi nhận cảnh báo linh kiện":"Xác minh linh kiện"}`;
+  $("hardwareResult").textContent=r.hardware_summary;
+  $("cameraResult").hidden=!local;
+  $("cameraResult").textContent=local ? tester.camera.ui.results.textContent+" · Tự kiểm tra tại máy, chưa gửi lên API hoặc QR.":"";
+  $("breakdown").replaceChildren();
+  for(const d of [{reason:"Giá tham chiếu",amount:r.original_market_price},...r.price_deductions,{reason:"Giá đề xuất",amount:r.suggested_price}]){
+    const row=document.createElement("div"), label=document.createElement("span"), amount=document.createElement("b");
+    label.textContent=d.reason; amount.textContent=money(d.amount);
+    row.append(label,amount); $("breakdown").append(row);
+  }
+  $("advice").textContent=r.ai_advice;
+  $("carbon").textContent=`CO₂ có thể tránh nếu thay cho việc mua mới · ${r.co2_saved_kg} kg (ước tính)`;
+  $("qr").src=qr_code_base64; $("qr").hidden=false;
+  $("open").hidden=!path;
+  if(path) $("open").href=path;
+  $("qrHint").textContent=path?"Quét để mở hộ chiếu khi máy chủ còn chạy, tối đa 30 phút.":"QR văn bản · Không cần mạng để đọc." + ($("share").checked?" Máy chủ chưa cấu hình PASSPORT_BASE_URL.":"");
+  $("download").href=qr_code_base64; $("download").download=r.audit_id+".png";
+  $("card").hidden=false;
+}
+async function send(data,kind,local=false){
+  if(busy||!device)return;
+  const current=revision;
+  busy=true; $("start").disabled=true; $("mock").disabled=$("submit").disabled=true;
+  $("apiStatus").textContent="Đang tính giá…"; $("card").hidden=true; $("response").textContent="";
+  try{
+    const url="/api/v1/audit"+(mode==="mock"?"":"/images")+($("share").checked?"?share=true":"");
+    const headers={"X-Device-Session":device.session_id};
+    let body=JSON.stringify(data);
+    if(mode==="mock")headers["Content-Type"]="application/json";
+    else{
+      if(fields.some(id=>!$(id).files.length)){$("apiStatus").textContent="Chọn đủ 5 ảnh.";return;}
+      body=new FormData();
+      body.append("client_input",JSON.stringify(data));
+      for(const id of fields)body.append(id,$(id).files[0]);
+    }
+    const res=await fetch(url,{method:"POST",headers,body});
+    const json=await res.json();
+    if(current!==revision)return;
+    if(res.status===401){endSession(json.detail);return;}
+    $("apiStatus").textContent="HTTP "+res.status+" · "+kind;
+    if(res.ok)render(json,res.headers.get("X-Passport-Path"),kind,local);
+    else $("apiStatus").textContent+=" · "+JSON.stringify(json.detail);
+  }catch(error){if(current===revision)$("apiStatus").textContent="Không lấy được kết quả. Kiểm tra kết nối và chế độ mock.";}
+  finally{busy=false;$("start").disabled=false;$("mock").disabled=false;refresh();}
+}
+$("mock").onclick=()=>send({...mock,phone_model:device.phone_model,screen_touch_ok:!$("badTouch").checked,screen_dead_pixel:$("badScreen").checked,speaker_mic_ok:!$("badAudio").checked,gyro_gps_ok:!$("badSensor").checked},"Mô phỏng toàn bộ");
+$("submit").onclick=()=>send(tester.getClientInput(device.phone_model),"Test máy · "+mode,true);
+$("print").onclick=()=>window.print();
+</script></body></html>

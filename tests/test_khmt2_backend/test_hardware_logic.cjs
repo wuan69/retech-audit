@@ -1,0 +1,12 @@
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const { buildClientInput, newState } = require('../../frontend/assets/hardware_test.js');
+const all = { touch:true, deadPixel:false, speaker:true, mic:true, orientation:true, location:true };
+const model='iPhone 13 128GB';
+test('exact shared input',()=>assert.deepEqual(buildClientInput(model,all),{phone_model:model,screen_touch_ok:true,screen_dead_pixel:false,speaker_mic_ok:true,gyro_gps_ok:true}));
+test('unknown not passed',()=>assert.throws(()=>buildClientInput(model,newState()),/Chưa đủ/));
+test('permission denial remains unknown',()=>assert.throws(()=>buildClientInput(model,{...all,mic:null}),/Chưa đủ/));
+test('screen flag inverted relative to other fields',()=>assert.equal(buildClientInput(model,{...all,deadPixel:true}).screen_dead_pixel,true));
+test('one audio failure is enough',()=>{assert.equal(buildClientInput(model,{...all,mic:false}).speaker_mic_ok,false);assert.equal(buildClientInput(model,{...all,speaker:false}).speaker_mic_ok,false)});
+test('orientation and location both required',()=>{assert.equal(buildClientInput(model,{...all,location:false}).gyro_gps_ok,false);assert.equal(buildClientInput(model,{...all,orientation:false}).gyro_gps_ok,false)});
+test('invalid model rejected',()=>assert.throws(()=>buildClientInput(' ',all),/Chọn dòng/));
