@@ -243,5 +243,7 @@ def calculate_final_audit(client_input: dict, ai_exterior: dict, ai_battery: dic
         suggested_price=remaining, price_deductions=deductions, overall_grade=exterior.grade,
         battery_health=health, is_genuine_parts=battery.is_genuine_parts, hardware_summary=hardware,
         system_log_note="; ".join(notes) or None, co2_saved_kg=co2, qr_code_base64=qr, ai_advice=" ".join(advice),
+        # quang thêm
+        exterior_defects=exterior.defects,
     )
     return result.model_dump()

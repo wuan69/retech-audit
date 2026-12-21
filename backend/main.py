@@ -8,7 +8,11 @@ from fastapi.middleware.cors import CORSMiddleware
 from backend.schemas import ClientInput, FinalAuditResponse
 from backend.services.pricing_engine import calculate_final_audit, UnknownPhoneModel, PriceDataError, DEMO_CSV
 from tests.contracts import MOCK_AI_EXTERIOR_RESULT, MOCK_AI_BATTERY_RESULT
-
+#quang thêm
+from tempfile import TemporaryDirectory
+from backend.services.image_audit import save_image
+from backend.services.local_store import get_audit, save_audit
+# 
 ROOT = Path(__file__).resolve().parents[1]
 from dotenv import load_dotenv
 from fastapi import File, Form, UploadFile
@@ -26,8 +30,10 @@ app.mount("/frontend/assets", StaticFiles(directory=ROOT / "frontend/assets"), n
 
 @app.get("/", include_in_schema=False)
 def home():
-    return RedirectResponse("/tests/test_khmt2_backend/test_hardware.html")
-
+    # return RedirectResponse("/tests/test_khmt2_backend/test_hardware.html")
+    # quang sửa
+    return FileResponse(ROOT / "frontend" / "index.html")
+    
 @app.get("/tests/test_khmt2_backend/test_hardware.html", include_in_schema=False)
 def hardware_page():
     return FileResponse(ROOT / "tests/test_khmt2_backend/test_hardware.html")
@@ -46,7 +52,20 @@ def audit(data: ClientInput, response: Response, share: bool = False,
     data = device_session.bind(data, session, "mock")
     response.headers["X-Audit-Mode"] = "mock"
     try:
-        return issue(calculate_final_audit(data.model_dump(), MOCK_AI_EXTERIOR_RESULT, MOCK_AI_BATTERY_RESULT, price_csv=DEMO_CSV), response, share)
+        # return issue(calculate_final_audit(data.model_dump(), MOCK_AI_EXTERIOR_RESULT, MOCK_AI_BATTERY_RESULT, price_csv=DEMO_CSV), response, share)
+    # quang sửa
+        # 1. Tính toán & cấp hộ chiếu QR, gán vào biến result thay vì return luôn
+        result = issue(
+            calculate_final_audit(
+                data.model_dump(), MOCK_AI_EXTERIOR_RESULT, MOCK_AI_BATTERY_RESULT, price_csv=DEMO_CSV
+            ),
+            response,
+            share,
+        )
+        # 2. Lưu ra file JSON trong backend/data/audits/
+        save_audit(result)
+        # 3. Trả kết quả về cho frontend
+        return result
     except UnknownPhoneModel as exc:
         raise HTTPException(404, str(exc)) from exc
     except PriceDataError as exc:
@@ -74,12 +93,38 @@ def audit_images(
         raise HTTPException(503,"Chọn chế độ replay hoặc real để kiểm tra ảnh.")
     client = device_session.bind(client, session, mode)
     try:
+        # result = process_images(client, [front, back, left, right, battery], mode)
+        # device_session.bind(client, session, mode)
+        # return issue(result, response, share)
+    # quang sửa
         result = process_images(client, [front, back, left, right, battery], mode)
-        device_session.bind(client, session, mode)
-        return issue(result, response, share)
+        final_result = issue(result, response, share)
+        save_audit(final_result)
+        return final_result
     except UnknownPhoneModel as exc:
         raise HTTPException(404, str(exc)) from exc
     except PriceDataError as exc:
         raise HTTPException(500, "Kiểm tra cấu hình định giá demo.") from exc
 
 app.add_api_route("/passport/{token}", passport, methods=["GET"], include_in_schema=False)
+
+# quang thêm
+@app.post("/api/v1/audit/validate-image")
+def validate_single_image(
+    slot: str = Form(..., pattern="^(front|back|left|right|battery)$"),
+    file: UploadFile = File(...),
+):
+    from backend.ai_engine import validate_image
+
+    with TemporaryDirectory(prefix="retech-check-") as tmp:
+        path = save_image(file, slot, Path(tmp))
+        result = validate_image(str(path))
+    return {"slot": slot, **result}
+
+
+@app.get("/api/v1/audits/{audit_id}", response_model=FinalAuditResponse)
+def lookup_audit(audit_id: str):
+    record = get_audit(audit_id.strip().upper())
+    if record is None:
+        raise HTTPException(404, "Không tìm thấy mã kiểm định.")
+    return record

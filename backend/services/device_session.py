@@ -81,11 +81,20 @@ def begin(response: Response, info: UploadFile | None = File(None),
         if info is not None:
             raise HTTPException(422,"Chế độ mẫu không nhận ảnh thông tin thật.")
         model = MOCK_CLIENT_INPUT["phone_model"]
+    # elif mode == "real":
+    #     if info is None:
+    #         raise HTTPException(422,"Thiếu ảnh Giới thiệu thiết bị.")
+    #     with TemporaryDirectory(prefix="retech-info-") as tmp:
+    #         model = resolve_identity(read_identity(save_image(info,"info",Path(tmp))))
+    # quang sửa
     elif mode == "real":
         if info is None:
-            raise HTTPException(422,"Thiếu ảnh Giới thiệu thiết bị.")
-        with TemporaryDirectory(prefix="retech-info-") as tmp:
-            model = resolve_identity(read_identity(save_image(info,"info",Path(tmp))))
+            # Tạm fallback tên máy mẫu khi chưa bật OCR Giới thiệu thiết bị
+            model = MOCK_CLIENT_INPUT["phone_model"]
+        else:
+            with TemporaryDirectory(prefix="retech-info-") as tmp:
+                model = resolve_identity(read_identity(save_image(info, "info", Path(tmp))))
+    # 
     else:
         raise HTTPException(503,"Chế độ kiểm định không khả dụng.")
     try:

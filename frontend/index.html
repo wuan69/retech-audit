@@ -1,0 +1,360 @@
+<!-- quang test -->
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>ReTech Audit · Kiểm định & Tra cứu</title>
+  <style>
+    :root { --bg:#eff5f1; --card:#fff; --ink:#143c33; --muted:#5a6f66; --ok:#176b4d; --err:#b42318; --line:#d8e4dc; }
+    * { box-sizing:border-box; }
+    body { margin:0; font-family:system-ui,-apple-system,sans-serif; background:var(--bg); color:var(--ink); }
+    main { max-width:480px; margin:0 auto; padding:16px; }
+    .card { background:var(--card); border:1px solid var(--line); border-radius:18px; padding:18px; margin-bottom:14px; }
+    h1 { font-size:1.35rem; margin:0 0 6px; }
+    h2 { font-size:1.1rem; margin:0 0 10px; }
+    p { margin:4px 0 10px; color:var(--muted); font-size:.92rem; }
+    .btn { width:100%; padding:13px 16px; border:0; border-radius:12px; font-weight:600; font-size:1rem; cursor:pointer; background:var(--ink); color:#fff; margin-top:8px; }
+    .btn.secondary { background:#e2efe7; color:var(--ink); }
+    .btn:disabled { opacity:.45; cursor:not-allowed; }
+    .slot { border:1px dashed var(--line); border-radius:12px; padding:10px; margin-bottom:10px; }
+    .slot label { display:block; font-weight:600; font-size:.9rem; margin-bottom:6px; }
+    .slot input[type=file] { width:100%; }
+    .msg { font-size:.82rem; margin-top:5px; }
+    .msg.ok { color:var(--ok); }
+    .msg.err { color:var(--err); }
+    .row { display:flex; justify-content:space-between; align-items:center; padding:8px 0; border-bottom:1px solid var(--line); font-size:.92rem; }
+    .hidden { display:none !important; }
+    .qr { width:180px; display:block; margin:12px auto; border:1px solid var(--line); border-radius:12px; padding:6px; background:#fff; }
+    .price { font-size:1.6rem; font-weight:800; color:var(--ok); }
+    input[type=text] { width:100%; padding:11px; border:1px solid var(--line); border-radius:10px; font-size:.95rem; }
+    .nav-back { background:none; border:0; color:var(--muted); font-weight:600; padding:0 0 8px; cursor:pointer; }
+    .modal-backdrop { position:fixed; inset:0; background:rgba(16,43,36,.55); display:flex; align-items:center; justify-content:center; padding:16px; z-index:99; }
+    .modal-box { background:#fff; border-radius:18px; padding:16px; width:100%; max-width:560px; }
+    .summary-card { display:grid; grid-template-columns:110px 1.2fr 1fr; gap:12px; align-items:center; background:#f3f7f4; border:1px solid var(--line); border-radius:14px; padding:14px; }
+    .summary-card img { width:100%; border-radius:10px; border:1px solid var(--line); background:#fff; padding:4px; }
+    .summary-card h3 { margin:0 0 4px; font-size:1rem; }
+    .summary-card .s-price { font-size:1.15rem; font-weight:800; color:var(--ok); margin-top:6px; }
+    .summary-card .s-meta { font-size:.78rem; color:var(--muted); line-height:1.45; }
+    .defects-list { margin:6px 0 10px; padding-left:18px; font-size:.88rem; color:var(--ink); }
+    .btn-row { display:flex; gap:8px; margin-top:12px; }
+    .btn-row .btn { margin-top:0; }
+  </style>
+</head>
+<body>
+<main>
+  <header class="card">
+    <h1>ReTech Audit</h1>
+    <p id="modeText">Đang kiểm tra trạng thái server...</p>
+  </header>
+
+  <!-- Màn 1: Trang chủ -->
+  <section id="viewHome" class="card">
+    <button class="btn" onclick="show('viewLookup')">Tra cứu</button>
+    <button class="btn secondary" onclick="startAuditFlow()">Kiểm định</button>
+  </section>
+
+  <!-- Màn 2: Tra cứu -->
+  <section id="viewLookup" class="card hidden">
+    <button class="nav-back" onclick="show('viewHome')">← Quay lại</button>
+    <h2>Tra cứu bằng mã kiểm định</h2>
+    <input id="lookupInput" type="text" placeholder="Ví dụ: RT-20261221-XXXXXXXXXXXX" />
+    <button class="btn" onclick="doLookup()">Xem thông tin chi tiết</button>
+    <div id="lookupMsg" class="msg err"></div>
+  </section>
+
+  <!-- Màn 3: Nhập 5 ảnh -->
+  <section id="viewPhotos" class="card hidden">
+    <button class="nav-back" onclick="show('viewHome')">← Quay lại</button>
+    <h2>Nhập 5 ảnh kiểm định</h2>
+    <p>Tải lên từng ảnh. Hệ thống báo đạt hoặc mờ/tối/chói ngay dưới mỗi ô.</p>
+    <div id="photoSlots"></div>
+    <button id="btnToHardware" class="btn" disabled onclick="show('viewHardware')">Tiếp tục sang Test nội quan</button>
+  </section>
+
+  <!-- Màn 4: Test nội quan -->
+  <section id="viewHardware" class="card hidden">
+    <button class="nav-back" onclick="show('viewPhotos')">← Quay lại</button>
+    <h2>Test nội quan</h2>
+    <p>Đánh dấu trạng thái phần cứng hiện tại (demo).</p>
+    <div class="row"><span>Cảm ứng bình thường</span><input id="chkTouch" type="checkbox" checked /></div>
+    <div class="row"><span>Màn hình có điểm chết/ám</span><input id="chkDead" type="checkbox" /></div>
+    <div class="row"><span>Loa / Mic bình thường</span><input id="chkAudio" type="checkbox" checked /></div>
+    <div class="row"><span>Cảm biến / GPS bình thường</span><input id="chkSensor" type="checkbox" checked /></div>
+    <button id="btnSubmit" class="btn" onclick="submitAudit()">Tạo kết quả kiểm định</button>
+    <div id="submitMsg" class="msg err"></div>
+  </section>
+
+  <!-- Màn 5: Kết quả & QR -->
+  <section id="viewResult" class="card hidden">
+    <button class="nav-back" onclick="show('viewHome')">← Trang chủ</button>
+    <h2 id="resModel">Thiết bị</h2>
+    <div class="price" id="resPrice">0 đ</div>
+    <p id="resId"></p>
+    <div class="row"><span>Ngoại quan</span><b id="resGrade">-</b></div>
+    <div class="row"><span>Pin</span><b id="resBattery">-</b></div>
+    <div class="row"><span>CO₂ ước tính tránh</span><b id="resCo2">-</b></div>
+    <p id="resHw"></p>
+    <p id="resAdvice"></p>
+    <div id="resDeductions"></div>
+    <img id="resQr" class="qr" alt="QR Code" />
+    <!-- <a id="btnDownloadQr" class="btn" download="retech-qr.png" style="display:block;text-align:center;text-decoration:none;">Tải xuống mã QR</a> --> 
+    <div id="resDefectsWrap" class="hidden">
+      <p style="font-weight:600;margin-bottom:4px;">Chi tiết ngoại quan (AI):</p>
+      <ul id="resDefects" class="defects-list"></ul>
+    </div>
+    <button class="btn" onclick="openCardModal()">Xuất chứng chỉ xanh (Thẻ tóm tắt)</button>
+  </section>
+  <!-- Modal xem trước thẻ tóm tắt ngang -->
+  <div id="cardModal" class="modal-backdrop hidden">
+    <div class="modal-box">
+      <div class="summary-card">
+        <img id="mQr" alt="QR" />
+        <div>
+          <h3 id="mModel">-</h3>
+          <div class="s-meta" id="mId">-</div>
+          <div class="s-price" id="mPrice">0 đ</div>
+        </div>
+        <div class="s-meta" id="mStats">-</div>
+      </div>
+      <div class="btn-row">
+        <button class="btn secondary" onclick="closeCardModal()">Đóng</button>
+        <button class="btn" onclick="downloadSummaryCard()">Tải xuống ảnh thẻ</button>
+      </div>
+    </div>
+  </div>
+</main>
+
+<script>
+const SLOTS = [
+  ["front", "Mặt trước (front.jpg)"],
+  ["back", "Mặt sau (back.jpg)"],
+  ["left", "Cạnh trái (left.jpg)"],
+  ["right", "Cạnh phải (right.jpg)"],
+  ["battery", "Ảnh Pin + Analytics (battery.jpg)"],
+];
+const files = {};
+const validMap = {};
+let auditMode = "mock";
+let sessionId = null;
+let phoneModel = "";
+let lastResult = null;
+const show = id => {
+  ["viewHome","viewLookup","viewPhotos","viewHardware","viewResult"]
+    .forEach(v => document.getElementById(v).classList.toggle("hidden", v !== id));
+};
+const vnd = n => Number(n || 0).toLocaleString("vi-VN") + " đ";
+
+function buildSlots() {
+  const box = document.getElementById("photoSlots");
+  box.innerHTML = "";
+  SLOTS.forEach(([key, label]) => {
+    const div = document.createElement("div");
+    div.className = "slot";
+    div.innerHTML = `
+      <label for="f_${key}">${label}</label>
+      <input id="f_${key}" type="file" accept="image/jpeg,image/png" />
+      <div id="m_${key}" class="msg">Chưa chọn ảnh</div>`;
+    div.querySelector("input").addEventListener("change", e => onPickImage(key, e.target.files[0]));
+    box.appendChild(div);
+  });
+}
+
+async function onPickImage(slot, file) {
+  const msg = document.getElementById("m_" + slot);
+  validMap[slot] = false;
+  files[slot] = null;
+  updateNextBtn();
+  if (!file) { msg.className = "msg"; msg.textContent = "Chưa chọn ảnh"; return; }
+  msg.className = "msg"; msg.textContent = "Đang kiểm tra ảnh...";
+  const fd = new FormData();
+  fd.append("slot", slot);
+  fd.append("file", file);
+  try {
+    const res = await fetch("/api/v1/audit/validate-image", { method: "POST", body: fd });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.detail || "Không kiểm tra được ảnh");
+    if (data.is_valid) {
+      files[slot] = file;
+      validMap[slot] = true;
+      msg.className = "msg ok";
+      msg.textContent = `Đạt (nét ${data.blur_score}, sáng ${data.brightness})`;
+    } else {
+      msg.className = "msg err";
+      msg.textContent = data.reason || "Ảnh chưa đạt chuẩn, hãy chụp lại.";
+    }
+  } catch (err) {
+    msg.className = "msg err";
+    msg.textContent = err.message;
+  }
+  updateNextBtn();
+}
+
+function updateNextBtn() {
+  document.getElementById("btnToHardware").disabled = !SLOTS.every(([k]) => validMap[k]);
+}
+
+async function startAuditFlow() {
+  try {
+    const res = await fetch("/api/v1/device-session", { method: "POST" });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.detail || "Không tạo được phiên");
+    sessionId = data.session_id;
+    phoneModel = data.phone_model;
+    show("viewPhotos");
+  } catch (err) {
+    alert(err.message);
+  }
+}
+
+async function submitAudit() {
+  const msg = document.getElementById("submitMsg");
+  const btn = document.getElementById("btnSubmit");
+  msg.textContent = "";
+  btn.disabled = true;
+  const clientInput = {
+    phone_model: phoneModel,
+    screen_touch_ok: document.getElementById("chkTouch").checked,
+    screen_dead_pixel: document.getElementById("chkDead").checked,
+    speaker_mic_ok: document.getElementById("chkAudio").checked,
+    gyro_gps_ok: document.getElementById("chkSensor").checked,
+  };
+  try {
+    let res;
+    if (auditMode === "mock") {
+      res = await fetch("/api/v1/audit?share=true", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-Device-Session": sessionId },
+        body: JSON.stringify(clientInput),
+      });
+    } else {
+      const fd = new FormData();
+      fd.append("client_input", JSON.stringify(clientInput));
+      SLOTS.forEach(([k]) => fd.append(k, files[k]));
+      res = await fetch("/api/v1/audit/images?share=true", {
+        method: "POST",
+        headers: { "X-Device-Session": sessionId },
+        body: fd,
+      });
+    }
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.detail || "Tạo kết quả thất bại");
+    renderResult(data);
+  } catch (err) {
+    msg.textContent = err.message;
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+async function doLookup() {
+  const code = document.getElementById("lookupInput").value.trim().toUpperCase();
+  const msg = document.getElementById("lookupMsg");
+  msg.textContent = "";
+  if (!code) { msg.textContent = "Hãy nhập mã kiểm định."; return; }
+  const res = await fetch("/api/v1/audits/" + encodeURIComponent(code));
+  const data = await res.json();
+  if (!res.ok) { msg.textContent = data.detail || "Không tìm thấy mã."; return; }
+  renderResult(data);
+}
+
+function renderResult(r) {
+  lastResult = r;
+  document.getElementById("resModel").textContent = r.phone_model;
+  document.getElementById("resPrice").textContent = vnd(r.suggested_price);
+  document.getElementById("resId").textContent = "Mã: " + r.audit_id;
+  document.getElementById("resGrade").textContent = r.overall_grade;
+  document.getElementById("resBattery").textContent = r.battery_health === null ? "Chưa rõ" : r.battery_health + "%";
+  document.getElementById("resCo2").textContent = r.co2_saved_kg + " kg";
+  document.getElementById("resHw").textContent = r.hardware_summary;
+  document.getElementById("resAdvice").textContent = r.ai_advice;
+
+  const defects = r.exterior_defects || [];
+  const wrap = document.getElementById("resDefectsWrap");
+  const list = document.getElementById("resDefects");
+  if (defects.length) {
+    wrap.classList.remove("hidden");
+    list.innerHTML = defects.map(x => `<li>${x}</li>`).join("");
+  } else {
+    wrap.classList.add("hidden");
+    list.innerHTML = "";
+  }
+
+  document.getElementById("resDeductions").innerHTML = (r.price_deductions || [])
+    .map(d => `<div class="row"><span>${d.reason}</span><b>${vnd(d.amount)}</b></div>`).join("");
+  document.getElementById("resQr").src = r.qr_code_base64;
+  show("viewResult");
+}
+
+function openCardModal() {
+  if (!lastResult) return;
+  const r = lastResult;
+  const bat = r.battery_health === null ? "Chưa rõ" : r.battery_health + "%";
+  document.getElementById("mQr").src = r.qr_code_base64;
+  document.getElementById("mModel").textContent = r.phone_model;
+  document.getElementById("mId").textContent = r.audit_id;
+  document.getElementById("mPrice").textContent = vnd(r.suggested_price);
+  document.getElementById("mStats").innerHTML =
+    `Ngoại quan: <b>${r.overall_grade}</b><br>` +
+    `Pin: <b>${bat}</b><br>` +
+    `CO₂ tránh: <b>${r.co2_saved_kg} kg</b><br>` +
+    `Linh kiện: <b>${r.is_genuine_parts ? "Bình thường" : "Cần kiểm tra"}</b>`;
+  document.getElementById("cardModal").classList.remove("hidden");
+}
+
+function closeCardModal() {
+  document.getElementById("cardModal").classList.add("hidden");
+}
+
+function downloadSummaryCard() {
+  if (!lastResult) return;
+  const r = lastResult;
+  const canvas = document.createElement("canvas");
+  canvas.width = 900; canvas.height = 340;
+  const ctx = canvas.getContext("2d");
+
+  ctx.fillStyle = "#f3f7f4"; ctx.fillRect(0, 0, 900, 340);
+  ctx.strokeStyle = "#143c33"; ctx.lineWidth = 4; ctx.strokeRect(12, 12, 876, 316);
+
+  const img = new Image();
+  img.onload = () => {
+    ctx.drawImage(img, 36, 60, 220, 220);
+    ctx.fillStyle = "#143c33";
+    ctx.font = "bold 30px system-ui, sans-serif";
+    ctx.fillText(r.phone_model, 286, 95);
+    ctx.fillStyle = "#5a6f66";
+    ctx.font = "18px system-ui, sans-serif";
+    ctx.fillText(r.audit_id, 286, 130);
+    ctx.fillStyle = "#176b4d";
+    ctx.font = "bold 40px system-ui, sans-serif";
+    ctx.fillText(vnd(r.suggested_price), 286, 200);
+    ctx.fillStyle = "#5a6f66";
+    ctx.font = "16px system-ui, sans-serif";
+    ctx.fillText("Giá tham khảo · ReTech Audit Demo", 286, 232);
+
+    const bat = r.battery_health === null ? "Chưa rõ" : r.battery_health + "%";
+    ctx.fillStyle = "#143c33";
+    ctx.font = "20px system-ui, sans-serif";
+    ctx.fillText(`Ngoại quan: ${r.overall_grade}`, 610, 100);
+    ctx.fillText(`Pin: ${bat}`, 610, 140);
+    ctx.fillText(`CO₂ tránh: ${r.co2_saved_kg} kg`, 610, 180);
+    ctx.fillText(`Linh kiện: ${r.is_genuine_parts ? "Bình thường" : "Cần kiểm tra"}`, 610, 220);
+
+    const a = document.createElement("a");
+    a.href = canvas.toDataURL("image/png");
+    a.download = `retech-card-${r.audit_id}.png`;
+    a.click();
+  };
+  img.src = r.qr_code_base64;
+}
+
+buildSlots();
+fetch("/health").then(r => r.json()).then(d => {
+  auditMode = d.audit_mode || "mock";
+  document.getElementById("modeText").textContent = `Chế độ server: ${auditMode}`;
+}).catch(() => {
+  document.getElementById("modeText").textContent = "Không kết nối được server";
+});
+</script>
+</body>
+</html>
