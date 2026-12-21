@@ -46,3 +46,5 @@ class FinalAuditResponse(ContractModel):
     co2_saved_kg: Annotated[float, Field(ge=0)]
     qr_code_base64: Annotated[StrictStr, Field(pattern=r"^data:image/png;base64,")]
     ai_advice: StrictStr
+    # quang thêm
+    exterior_defects: list[StrictStr] = Field(default_factory=list)

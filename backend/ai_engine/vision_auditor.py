@@ -1,10 +1,10 @@
 import os
-from typing import Literal, Optional
 from dotenv import load_dotenv
 from PIL import Image
 from pydantic import BaseModel, Field
 from google import genai
 from google.genai import types
+from typing import Annotated, Literal, Optional
 
 load_dotenv()
 MODEL_ID = "gemini-3.5-flash-lite"
@@ -16,7 +16,8 @@ class ExteriorAuditSchema(BaseModel):
     defects: list[str] = Field(
         description="Danh sách các vết trầy xước, nứt vỡ, cấn móp phát hiện được trên 4 góc máy (bằng tiếng Việt ngắn gọn). Trả về list rỗng nếu máy đẹp hoàn hảo."
     )
-    confidence: float = Field(
+    # *
+    confidence: Annotated[float, Field(ge=0.0, le=1.0)] = Field(
         description="Độ tự tin của đánh giá từ 0.0 đến 1.0"
     )
 # Bên trong
@@ -116,3 +117,9 @@ def audit_battery_ocr(screenshot_paths: list[str]) -> dict:
 
     result = BatteryAndLogSchema.model_validate_json(response.text)
     return result.model_dump()
+
+def analyze_phone_images(exterior_paths: list[str], battery_paths: list[str]) -> dict:
+    return {
+        "exterior": audit_exterior(exterior_paths),
+        "battery": audit_battery_ocr(battery_paths),
+    }
