@@ -45,6 +45,8 @@ def read_identity(path: Path):
     try:
         result = reader(str(path))
     except Exception as exc:
+        # quang thêm
+        print(">>> LOI OCR:", repr(exc))
         raise HTTPException(502, "Không đọc được thông tin thiết bị. Hãy thử lại.") from exc
     return result
 
@@ -100,7 +102,10 @@ def begin(response: Response, info: UploadFile | None = File(None),
     try:
         canonical = load_phone_price(model, DEMO_CSV)["phone_model"]
     except UnknownPhoneModel as exc:
-        raise HTTPException(404,"Chưa có giá cho đúng mẫu máy và dung lượng. Không tự thay bằng mẫu khác.") from exc
+        raise HTTPException(
+            404,
+            f"Đã nhận diện: {model} — nhưng chưa có giá trong bảng dữ liệu.",
+        ) from exc
     except PriceDataError as exc:
         raise HTTPException(503,"Kiểm tra bảng giá.") from exc
     token = token_urlsafe(32)

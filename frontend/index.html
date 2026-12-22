@@ -51,7 +51,7 @@
   <!-- Màn 1: Trang chủ -->
   <section id="viewHome" class="card">
     <button class="btn" onclick="show('viewLookup')">Tra cứu</button>
-    <button class="btn secondary" onclick="startAuditFlow()">Kiểm định</button>
+    <button class="btn secondary" onclick="show('viewDevice')">Kiểm định</button>
   </section>
 
   <!-- Màn 2: Tra cứu -->
@@ -62,7 +62,19 @@
     <button class="btn" onclick="doLookup()">Xem thông tin chi tiết</button>
     <div id="lookupMsg" class="msg err"></div>
   </section>
-
+  <!-- Màn 2.5 (mới): Xác định thiết bị bằng ảnh Giới thiệu -->
+  <section id="viewDevice" class="card hidden">
+    <button class="nav-back" onclick="show('viewHome')">← Quay lại</button>
+    <h2>Xác định thiết bị</h2>
+    <p>Tải ảnh chụp màn hình <b>Cài đặt → Giới thiệu thiết bị</b> (ưu tiên thấy Kiểu máy/Mã ROM và Tổng dung lượng).</p>
+    <div class="slot">
+      <label for="f_info">Ảnh Giới thiệu thiết bị</label>
+      <input id="f_info" type="file" accept="image/jpeg,image/png" />
+      <div id="m_info" class="msg">Chưa chọn ảnh</div>
+    </div>
+    <button id="btnStartSession" class="btn" onclick="startAuditFlow()">Xác nhận & Sang nhập 5 ảnh</button>
+    <div id="deviceMsg" class="msg err"></div>
+  </section>
   <!-- Màn 3: Nhập 5 ảnh -->
   <section id="viewPhotos" class="card hidden">
     <button class="nav-back" onclick="show('viewHome')">← Quay lại</button>
@@ -140,7 +152,7 @@ let sessionId = null;
 let phoneModel = "";
 let lastResult = null;
 const show = id => {
-  ["viewHome","viewLookup","viewPhotos","viewHardware","viewResult"]
+  ["viewHome","viewDevice","viewLookup","viewPhotos","viewHardware","viewResult"]
     .forEach(v => document.getElementById(v).classList.toggle("hidden", v !== id));
 };
 const vnd = n => Number(n || 0).toLocaleString("vi-VN") + " đ";
@@ -195,15 +207,40 @@ function updateNextBtn() {
 }
 
 async function startAuditFlow() {
+  const fileInput = document.getElementById("f_info");
+  const infoFile = fileInput ? fileInput.files[0] : null;
+  const msg = document.getElementById("deviceMsg");
+  const btn = document.getElementById("btnStartSession");
+  if (msg) msg.textContent = "";
+  if (btn) btn.disabled = true;
+
   try {
-    const res = await fetch("/api/v1/device-session", { method: "POST" });
+    let res;
+    if (auditMode === "real" && infoFile) {
+      const fd = new FormData();
+      fd.append("info", infoFile);
+      res = await fetch("/api/v1/device-session", { method: "POST", body: fd });
+    } else {
+      res = await fetch("/api/v1/device-session", { method: "POST" });
+    }
+
     const data = await res.json();
     if (!res.ok) throw new Error(data.detail || "Không tạo được phiên");
     sessionId = data.session_id;
     phoneModel = data.phone_model;
+
+    // Hiện tên máy vừa nhận diện lên đầu màn Nhập 5 ảnh để dễ kiểm tra
+    const mInfo = document.getElementById("m_info");
+    if (mInfo) {
+      mInfo.className = "msg ok";
+      mInfo.textContent = `Đã nhận diện: ${phoneModel}`;
+    }
     show("viewPhotos");
   } catch (err) {
-    alert(err.message);
+    if (msg) msg.textContent = err.message;
+    else alert(err.message);
+  } finally {
+    if (btn) btn.disabled = false;
   }
 }
 
@@ -349,6 +386,19 @@ function downloadSummaryCard() {
 }
 
 buildSlots();
+document.getElementById("f_info").addEventListener("change", e => {
+  const file = e.target.files[0];
+  const mInfo = document.getElementById("m_info");
+  const devMsg = document.getElementById("deviceMsg");
+  if (devMsg) devMsg.textContent = "";
+  if (file) {
+    mInfo.className = "msg ok";
+    mInfo.textContent = `Đã chọn: ${file.name}`;
+  } else {
+    mInfo.className = "msg";
+    mInfo.textContent = "Chưa chọn ảnh";
+  }
+});
 fetch("/health").then(r => r.json()).then(d => {
   auditMode = d.audit_mode || "mock";
   document.getElementById("modeText").textContent = `Chế độ server: ${auditMode}`;
