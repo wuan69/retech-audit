@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Giá máy cũ · ReTech Audit</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f1f6f3;font:15px/1.5 system-ui,sans-serif;color:#133e34}main{width:min(900px,100%);margin:auto;padding:24px 16px 52px}
+a{color:#116349;text-decoration:none;font-weight:650}a:hover{text-decoration:underline}header{display:flex;justify-content:space-between;color:#57776b;align-items:center}h1{font-size:clamp(26px,5vw,36px);letter-spacing:-1px;margin:28px 0 4px}p{margin:4px 0 12px;color:#537167}section{background:white;border:1px solid #d8e4dc;border-radius:20px;padding:20px;margin-top:16px}label,h2{font-size:16px;font-weight:700;margin:0 0 8px;display:block}input,select,button{font:inherit;color:inherit;background:#fff;padding:12px;border:1px solid #bfcec7;border-radius:10px;min-width:0;max-width:100%}select{width:100%;font-weight:600}button{cursor:pointer}button[aria-pressed=true]{background:#d8f7d8;border-color:#d8f7d8;color:#163b30;font-weight:bold}#hero{background:#123f35;color:#fff;border:none}#hero p{color:#c9e5d7}#price{display:block;font-size:clamp(25px,5vw,38px);letter-spacing:-.6px;margin-bottom:5px}#hero button{width:58px;color:#e4f4ec;background:#255548;border-color:#639783}#hero button[aria-pressed=true]{background:#c5f6bf;color:#133e34}#sim{border-top:1px solid #4c746a;padding-top:16px;margin-top:17px}#estimate{display:block;margin:12px 0 5px;font-size:18px}
+.row{padding:14px 0;border-top:1px solid #e6ede7;display:grid;grid-template-columns:1fr auto;gap:4px 10px;align-items:center}small{color:#58756c}time{font-size:12px;color:#526a61}.bad{color:#975622}.ok{color:#136e44}#filters{display:flex;gap:8px;margin-bottom:10px}input{flex:1;width:100%}#filters button{font-size:14px;white-space:nowrap;background:#ebf4ec}#filters button[aria-pressed=true]{background:#143c33;color:white}#range{font-size:14px}summary{cursor:pointer;font-weight:600}details{margin-top:16px}details p{margin-top:10px}#status{font-size:14px}#source small{grid-column:1/-1}#source b{text-align:right}#source .bad{font-size:13px}#hero[hidden]{display:none}@media(max-width:450px){main{padding:16px 12px}section{padding:16px}.row{font-size:14px}header{font-size:13px}}
+
+#periods{display:flex;gap:5px;flex-wrap:wrap;margin:12px 0}#periods button{padding:7px 10px;font-size:14px}
+#chart{width:100%;display:block;margin:8px 0}#delta{font-size:22px;letter-spacing:-.6px}
+#history table{width:100%;text-align:right;font-size:14px;border-collapse:collapse}#history :is(th,td){padding:8px 0;border-bottom:1px solid #e6ede7}#history :is(th,td):first-child{text-align:left}
+#refreshInfo{font-size:13px}#history[hidden]{display:none}
+</style></head><body><main>
+<header><a href="/">← ReTech Audit</a><span>KHMT2 · 3.3</span></header>
+<h1>Giá điện thoại cũ</h1><p id="status">Đang đọc bảng giá…</p>
+<section><label for="search">Tìm dòng máy và dung lượng</label>
+<div id="filters"><input id="search" type="search" placeholder="Ví dụ 14 Pro"><button id="ready" aria-pressed="false">Đủ nguồn</button></div>
+<select id="models" aria-label="Chọn phiên bản"></select></section>
+<section id="hero" hidden><div id="name"></div><b id="price"></b><p id="range"></p><div id="confidence"></div>
+<div id="sim"><label>Thử khấu trừ theo ngoại quan</label><button>A</button> <button>B</button> <button>C</button>
+<strong id="estimate" aria-live="polite"></strong><p id="deduct"></p><small style="color:#c9e5d7">Đây là phép tính thử, chưa xét pin, linh kiện hoặc phần cứng và không cấp chứng chỉ.</small></div></section>
+<section id="history" hidden>
+<h2>Biến động giá máy cũ</h2>
+<div id="periods" aria-label="Khoảng thời gian"><button>7 ngày</button><button>30 ngày</button><button>90 ngày</button><button>365 ngày</button></div>
+<strong id="delta" aria-live="polite"></strong><p id="bounds"></p>
+<svg id="chart" role="img" aria-label="Trung vị giá theo ngày"></svg>
+<p id="caption"></p><small id="refreshInfo"></small>
+<details id="series"><summary>Giá từng ngày</summary>
+<table><thead><tr><th>Ngày</th><th>Trung vị</th><th>Nguồn</th></tr></thead><tbody id="daily"></tbody></table>
+<button id="download">Tải CSV</button></details></section>
+<section><h2>Đối chiếu từng cửa hàng</h2><p>Chạm tên cửa hàng để xem trang gốc. Giá tại cửa hàng có thể thay đổi theo màu, khu vực và thời điểm.</p><div id="source"></div>
+<details><summary>Cách đọc giá và độ tin cậy</summary><p>Chỉ dùng giá rao bán lẻ máy cũ cùng mẫu và dung lượng, tối đa một giá mỗi tên miền trong 14 ngày. “Từ” là giá thấp nhất của nhóm phiên bản trên trang. Giá có thể bao gồm bảo hành của cửa hàng và khác giá thu mua.</p><p>Từ ba nguồn, loại giá lệch trên 25% so với trung vị ban đầu. Cần ít nhất hai nguồn còn lại và biên độ không vượt 30% trung vị mới tính giá. Mức khá cần ít nhất ba nguồn giá trực tiếp trong bảy ngày, ít nhất hai giá khác nhau và biên độ tối đa 10%. Các trường hợp đủ nguồn khác ở mức trung bình. Đây là quy tắc thử nghiệm, các cửa hàng có thể dùng chung nguồn hàng.</p></details></section>
+</main><script src="/frontend/assets/trends.js"></script><script>
+const $=id=>document.getElementById(id), money=x=>x.toLocaleString("vi-VN")+" đ",date=x=>new Date(x).toLocaleString("vi-VN",{timeZone:"Asia/Ho_Chi_Minh"});
+let data=[],active,grade="A",ticket=0;
+function filter(){
+ const s=$("search").value.trim().toLowerCase().replaceAll(" ","");
+ const rows=data.filter(m=>m.model.toLowerCase().replaceAll(" ","").includes(s)&&($("ready").ariaPressed!=="true"||m.ready));
+ $("models").replaceChildren(...rows.map(m=>new Option(m.model+(m.ready?"":" · Chưa đủ"),m.model)));
+ if(rows.includes(active))$("models").value=active.model;
+ $("models").disabled=!rows.length; render();
+}
+async function preview(){
+ const id=++ticket;
+ document.querySelectorAll("#sim button").forEach(b=>b.setAttribute("aria-pressed",String(b.textContent===grade)));
+ $("estimate").textContent="Đang tính…";$("deduct").textContent="";
+ try{
+  const res=await fetch("/api/v1/market/preview?"+new URLSearchParams({model:active.model,grade}));
+  const v=await res.json();if(id!==ticket)return;
+  if(!res.ok||v.base!==active.price)throw Error();
+  $("estimate").textContent="Giá thử · "+money(v.estimate);
+  $("deduct").textContent="Khấu trừ hạng "+grade+" · "+money(v.deduction);
+ }catch{if(id===ticket)$("estimate").textContent="Không thể tính. Hãy tải lại bảng giá."}
+}
+function render(){
+ ticket++;active=data.find(m=>m.model===$("models").value);
+ showTrend(active); $("hero").hidden=!active;$("source").replaceChildren();
+ if(!active){$("source").textContent="Chưa có mẫu phù hợp.";return}
+ const m=active;$("name").textContent=m.model;
+ $("price").textContent=m.ready?money(m.price):"Chưa đủ dữ liệu";
+ $("range").textContent=m.note+(m.ready?" · "+money(m.low)+" – "+money(m.high):"");
+ $("confidence").textContent=m.count+" nguồn hợp lệ · Độ tin cậy "+m.confidence.toLowerCase();
+ $("sim").hidden=!m.ready;if(m.ready)preview();
+ for(const r of [...m.rows].sort((a,b)=>Boolean(a.reason)-Boolean(b.reason))){
+  const row=document.createElement("div");row.className="row";
+  const link=document.createElement("a");link.href=r.url;link.target="_blank";link.rel="noreferrer";link.textContent=r.shop+" ↗";
+  const price=document.createElement("b");price.textContent=r.price?((r.kind==="Từ"?"Từ ":"")+money(r.price)):"—";
+  const info=document.createElement("small");info.textContent=(r.reason||"Dùng để tính giá")+(r.warning?" · "+r.warning:"")+" · "+date(r.at);
+  info.className=r.reason?"bad":"ok";row.append(link,price,info);$("source").append(row);
+ }
+}
+$("search").oninput=filter;$("models").onchange=render;
+$("ready").onclick=()=>{$("ready").ariaPressed=String($("ready").ariaPressed!=="true");filter()};
+document.querySelectorAll("#sim button").forEach(b=>b.onclick=()=>{grade=b.textContent;preview()});
+fetch("/api/v1/market").then(r=>r.json()).then(d=>{
+ data=d.models;active=data.find(m=>m.model==="iPhone 14 Pro 128GB"&&m.ready)||data.find(m=>m.ready);
+ $("status").textContent=data.filter(m=>m.ready).length+"/"+data.length+" phiên bản đủ nguồn · "+(d.updated?"Lần cập nhật "+date(d.updated):"Chưa cập nhật");filter()
+}).catch(()=>$("status").textContent="Chưa đọc được bảng giá. Kiểm tra máy chủ.");
+</script></body></html>

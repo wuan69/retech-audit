@@ -44,9 +44,9 @@
       this.version=0;
       this.labels={environment:"Camera sau",user:"Camera trước"};
       root.innerHTML=`
-        <h2>5. Camera <small>· Kiểm tra bổ sung</small></h2>
+        <h2>5. Camera </h2>
         <p data-cam="results" aria-live="polite"></p>
-        <p>Chụp chữ in ở nơi đủ sáng. Đưa máy gần rồi ra xa để xem chữ có rõ trở lại. Kiểm tra từng mặt máy.</p>
+
         <button type="button" data-cam="environment">Mở camera sau</button>
         <button type="button" data-cam="user">Mở camera trước</button>
         <p data-cam="message" role="status"></p>
@@ -61,13 +61,13 @@
         </div>
         <div data-cam="review" hidden>
           <p data-cam="metrics"></p>
-          <p>Chỉ xác nhận khi đúng mặt camera. Chỉ số phụ thuộc cảnh và ánh sáng.</p>
+
           <button type="button" class="primary" data-cam="pass">Ảnh rõ, đạt</button>
           <button type="button" data-cam="fail">Có lỗi sau khi thử lại</button>
           <button type="button" data-cam="again">Chụp lại</button>
         </div>
         <button type="button" data-cam="stop" hidden>Đóng và xóa ảnh thử</button>
-        <p><small>Ảnh chỉ dùng tại máy, được xóa khi xác nhận hoặc đóng. Kết quả camera chưa tính vào giá và QR.</small></p>`;
+        `;
       this.ui=Object.fromEntries([...root.querySelectorAll("[data-cam]")].map(el=>[el.dataset.cam,el]));
       const u=this.ui;
       u.live.muted=true;
@@ -130,7 +130,7 @@
       }
       const version=this.version;
       u.stop.hidden=false;
-      u.message.textContent="Đang mở "+this.labels[side].toLowerCase()+"… Hãy cấp quyền camera.";
+      u.message.textContent="Đang mở "+this.labels[side].toLowerCase()+"…";
       this.timeout=setTimeout(()=>this.stop("Mở camera quá lâu. Kiểm tra quyền rồi thử lại."),25000);
       try{
         const stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{exact:side}},audio:false});
@@ -151,7 +151,7 @@
         await u.live.play();
         if(version!==this.version)return;
         clearTimeout(this.timeout);
-        u.message.textContent=this.labels[side]+" · Kiểm tra đúng hướng trước khi chụp.";
+        u.message.textContent=this.labels[side];
         this.configure();
         u.controls.hidden=false;
       }catch(e){
@@ -191,8 +191,8 @@
         if(version!==this.version)return;
         const actual=t.getSettings?.()[key];
         this.configure();
-        u.options.textContent=key==="focusMode"?"Di chuyển máy gần và xa để tự kiểm tra độ rõ.":
-          actual===value?"Đã điều chỉnh. Kiểm tra hình ảnh trực tiếp.":"Trình duyệt chưa xác nhận thay đổi.";
+        u.options.textContent=key==="focusMode"?"Đã bật lấy nét tự động.":
+          actual===value?"Đã điều chỉnh.":"Trình duyệt chưa xác nhận thay đổi.";
       }catch{
         if(version!==this.version)return;
         this.configure();
@@ -236,25 +236,25 @@
       this.cols = 6; this.rows = 10; this.colorIndex = 0; this.cleanups = new Set(); this.disposed = false;
       this.root.innerHTML = `
         <section class="rt-step"><h2>1. Cảm ứng <small data-status="touch"></small></h2>
-        <p>Vuốt chậm qua từng ô cho đến khi tất cả ô đổi màu.</p>
+
         <button type="button" class="primary" data-action="touchFull">Kiểm tra toàn màn hình</button>
-        <p>Mở toàn màn hình hoặc xoay ngang/dọc sẽ bắt đầu lại từ 0/60. Đủ 60 ô sẽ tự trở về. Giữ yên 1 giây rồi thả để thoát sớm.</p>
+
         <div data-el="touchStage">
           <canvas data-el="canvas" aria-label="Lưới kiểm tra cảm ứng"></canvas>
         </div>
         <p data-el="touchCount" aria-live="polite"></p>
         <button data-action="touchReset">Thử lại</button><button data-action="touchFail">Xác nhận có vùng liệt sau khi thử lại</button></section>
         <section class="rt-step"><h2>2. Màn hình <small data-status="deadPixel"></small></h2>
-        <p>Chạm để chuyển qua 5 màu. Giữ yên 1 giây rồi thả để thoát sớm. Website không tự phát hiện điểm chết hoặc ám màn.</p>
+
         <button data-action="screenStart">Bắt đầu 5 màu</button>
         <div data-el="screen" role="button" tabindex="0" hidden></div>
         <button data-action="screenPass" disabled>Không thấy lỗi</button><button data-action="screenFail" disabled>Có điểm chết/ám màn</button></section>
         <section class="rt-step"><h2>3. Loa / Mic</h2>
         <p>Loa: <small data-status="speaker"></small> | Mic: <small data-status="mic"></small></p>
-        <p>Ngắt tai nghe và Bluetooth, đặt âm lượng vừa phải. Nghe lần lượt âm trầm, trung và cao.</p>
+
         <button data-action="play">Phát 3 âm</button><button data-action="speakerPass" disabled>Nghe rõ</button><button data-action="speakerFail" disabled>Không nghe / rè (đã thử lại)</button>
         <p data-el="audioMsg" aria-live="polite"></p>
-        <p>Nói trong 5 giây. Bản thu chỉ nằm trên máy, được xóa khi thu lại, đặt lại hoặc rời trang.</p>
+
         <canvas data-el="wave" width="600" height="120" hidden style="width:100%;border-radius:10px"></canvas>
         <audio hidden controls playsinline data-el="recording" style="width:100%"></audio>
         <button data-action="mic">Kiểm tra mic (5 giây)</button><button data-action="micPass" disabled>Mic thu được tiếng nói</button><button data-action="micFail" disabled>Mic không đạt (đã thử lại)</button>
@@ -262,13 +262,13 @@
         <section class="rt-step"><h2>4. Cảm biến xoay / định vị</h2>
         <p>Xoay: <small data-status="orientation"></small> | Định vị: <small data-status="location"></small></p>
         <button data-action="orientation">Bắt đầu xoay máy</button><button data-action="orientationFail" disabled>Xác nhận xoay không đạt</button>
-        <p>Nghiêng từ từ theo hai hướng, mỗi hướng ít nhất 15°.</p>
+
         <label>Trước / sau <progress data-el="pitch" max="15" value="0"></progress></label><br>
         <label>Trái / phải <progress data-el="roll" max="15" value="0"></progress></label>
         <p data-el="orientationMsg" aria-live="polite"></p>
         <button data-action="location">Kiểm tra định vị</button><button data-action="locationFail" disabled>Xác nhận định vị không đạt</button>
         <p data-el="locationMsg" aria-live="polite"></p>
-        <p>Định vị trình duyệt có thể dùng Wi-Fi/mạng; không chứng minh GPS vật lý hoạt động.</p></section>
+        </section>
         <section class="rt-step" data-el="camera"></section>
         <section class="rt-step"><button data-action="reset">Đặt lại toàn bộ</button></section>`;
       this.camera=new CameraTest(this.el("camera"),()=>this.refresh());
@@ -416,7 +416,7 @@
         this.ctx.fillRect(x*w+1, y*h+1, w-2, h-2);
       }
       const count = `${this.cells.size}/${this.cols*this.rows}`;
-      this.msg("touchCount", count + " ô đã nhận thao tác" + (this.preview ? " · Kết quả toàn màn hình. Bấm Thử lại để dùng khung nhỏ." : ""));
+      this.msg("touchCount", count + " ô đã nhận thao tác" + (this.preview ? " · Toàn màn hình" : ""));
     }
     stopAll() { this.camera.stop(); this.clearRecording(); this.el("pitch").value = this.el("roll").value = 0; for (const cleanup of [...this.cleanups]) cleanup(); this.cleanups.clear(); }
     screenShow() {
@@ -523,7 +523,7 @@
         const level = peak ? Math.round(20*Math.log10(peak)) + " dBFS" : "im lặng";
         this.msg("micMsg", `RMS cao nhất ${level}. ` +
           (enough ? "Có tín hiệu. " : "Tín hiệu yếu, hãy nói gần mic và thử lại. ") +
-          (chunks.length ? "Nghe lại trước khi xác nhận." : "Trình duyệt chỉ đo được mức âm, không có bản nghe lại."));
+          (chunks.length ? "Đã có bản thu." : "Trình duyệt chỉ đo được mức âm, không có bản nghe lại."));
         this.button("micPass").disabled = !enough;
         this.button("micFail").disabled = false;
       };
@@ -625,7 +625,7 @@
       switch (name) {
         case "touchFull": this.openTouch(); break;
         case "touchReset": this.preview = false; this.cells.clear(); this.set("touch", null); this.draw(); break;
-        case "touchFail": if (this.cells.size > 0 && this.cells.size < this.rows*this.cols) this.set("touch",false); else this.msg("touchCount","Thử vuốt tất cả ô trước khi xác nhận lỗi."); break;
+        case "touchFail": if (this.cells.size > 0 && this.cells.size < this.rows*this.cols) this.set("touch",false); else this.msg("touchCount","Chưa đủ dữ liệu cảm ứng."); break;
         case "screenStart": this.colorIndex=0; this.set("deadPixel",null); this.button("screenPass").disabled=this.button("screenFail").disabled=true; this.screenShow(); break;
         case "nextColor": if (++this.colorIndex < COLORS.length) this.screenShow(); else { this.screenHide(); this.button("screenPass").disabled=this.button("screenFail").disabled=false; } break;
         case "screenExit": this.screenHide(); break;

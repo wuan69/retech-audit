@@ -1,4 +1,4 @@
-"""KHMT2 adapter. No external calls in replay mode."""
+"""KHMT2 image adapter. Replay skips Gemini and can opt into live retail quotes."""
 import json
 import os
 from pathlib import Path
@@ -9,7 +9,7 @@ from PIL import Image
 from pydantic import ValidationError
 
 from backend.schemas import AIExteriorResult, AIBatteryResult
-from backend.services.pricing_engine import ROOT, DEMO_CSV, load_phone_price, calculate_final_audit
+from backend.services.pricing_engine import ROOT, price_source, load_phone_price, calculate_final_audit
 
 SAMPLE = ROOT / "tests/sample_phones/phone_01"
 FIELDS = ("front", "back", "left", "right", "battery")
@@ -63,21 +63,38 @@ def analyze(paths):
         raise HTTPException(502, "AI không trả được kết quả. Kiểm tra key, model và hạn mức.") from exc
 
 
-def process_images(client, uploads, mode):
+def process_images(client, uploads, mode, measurements=None, *, details=None):
     if mode not in ("real", "replay"):
         raise HTTPException(503, "Chọn AUDIT_MODE=replay hoặc real trên server.")
     if mode == "real" and not os.getenv("GEMINI_API_KEY", "").strip():
         raise HTTPException(503, "Chưa cấu hình GEMINI_API_KEY trên server.")
-    load_phone_price(client.phone_model, DEMO_CSV)
+    path = price_source(mode)
+    from backend.services import live_pricing
+    live=live_pricing.enabled(mode)
+    if not live:
+        load_phone_price(client.phone_model, path)
     try:
         with TemporaryDirectory(prefix="retech-") as tmp:
             paths = [save_image(f, n, Path(tmp)) for f, n in zip(uploads, FIELDS)]
+            if mode=="real":
+                from backend.ai_engine import validate_image
+                for image in paths:
+                    if not validate_image(str(image))["is_valid"]:
+                        raise HTTPException(422, f"Ảnh {image.stem} chưa đạt chất lượng.")
             result = replay(paths) if mode == "replay" else analyze(paths)
-            exterior = AIExteriorResult.model_validate(result["exterior"])
-            battery = AIBatteryResult.model_validate(result["battery"])
+            def validated(data):
+                if not isinstance(data,dict) or data.get("is_valid",True) is not True:
+                    raise HTTPException(422,"Ảnh không hợp lệ hoặc không đủ thông tin. Vui lòng chụp lại.")
+                return {k:v for k,v in data.items() if k!="is_valid"}
+            result=validated(result)
+            exterior = AIExteriorResult.model_validate(validated(result["exterior"]))
+            battery = AIBatteryResult.model_validate(validated(result["battery"]))
+            if mode=="real" and exterior.confidence==0:
+                raise HTTPException(422,"Không xác nhận được ngoại quan máy. Vui lòng chụp lại.")
     except (ImportError, OSError) as exc:
         raise HTTPException(503, "Kiểm tra thư viện, bộ ảnh mẫu và thư mục tạm.") from exc
     except (KeyError, TypeError, ValidationError, ValueError) as exc:
         raise HTTPException(502, "Dữ liệu AI hoặc KetQua.txt không đúng cấu trúc.") from exc
     return calculate_final_audit(client.model_dump(), exterior.model_dump(), battery.model_dump(),
-                                 price_csv=DEMO_CSV, source=mode)
+                                 price_csv=path, source=mode, measurements=measurements, details=details,
+                                 live_info=live_pricing.price(client.phone_model) if live else None)

@@ -5,3 +5,21 @@ __pycache__/
 *.py[cod]
 
 .env
+backend/data/audits/*.json
+certs/
+*.pem
+*.key
+.pytest_cache/
+tests/test_khmt2_backend/test_qr.png
+tests/test_khmt2_backend/test_passport.png
+.env.*
+!.env.example
+*.log
+*.p12
+*.pfx
+
+data/*.sqlite3*
+
+ml_output/
+
+backend/data/audits/

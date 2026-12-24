@@ -1,6 +1,8 @@
 """Optional, short-lived read-only demo passports. Single local worker."""
 from collections import OrderedDict
 from html import escape
+from datetime import datetime, timezone, timedelta
+from backend.services import local_store
 from os import getenv
 from secrets import token_urlsafe
 from threading import Lock
@@ -10,7 +12,7 @@ from urllib.parse import urlsplit
 from fastapi import HTTPException
 from fastapi.responses import HTMLResponse
 
-from backend.services.qr_generator import generate_qr_code
+from backend.services.qr_generator import generate_qr_code, co2_label
 from backend.services.reuse import vnd
 
 _records = OrderedDict()
@@ -24,9 +26,10 @@ def _expire(now):
         _records.popitem(last=False)
 
 
-def issue(result, response, share=False):
+def issue(result, response, share=False, *, commit):
     base = getenv("PASSPORT_BASE_URL", "").strip().rstrip("/")
     if not share or not base:
+        commit(result,None)
         return result
     try:
         url = urlsplit(base)
@@ -39,6 +42,10 @@ def issue(result, response, share=False):
     token = token_urlsafe(24)
     path = "/passport/" + token
     qr = generate_qr_code(base + path)
+    final={**result,"qr_code_base64":qr}
+    stamp=datetime.now(timezone.utc)
+    commit(final,dict(token_hash=local_store.digest(token),issued_at=stamp.isoformat(),
+                      expires_at=(stamp+timedelta(seconds=TTL)).isoformat()))
     public = {k:v for k,v in result.items() if k not in ("system_log_note","qr_code_base64")}
     with _lock:
         now = monotonic()
@@ -48,7 +55,7 @@ def issue(result, response, share=False):
         _records[token] = (now + TTL, public)
     response.headers["X-Passport-Path"] = path
     response.headers["Cache-Control"] = "no-store"
-    return {**result,"qr_code_base64":qr}
+    return final
 
 
 def passport(token: str):
@@ -64,6 +71,7 @@ def passport(token: str):
     rows = "".join(f"<li><span>{escape(d['reason'])}</span><b>{vnd(d['amount'])}</b></li>" for d in r["price_deductions"])
     battery = "Chưa rõ" if r["battery_health"] is None else str(r["battery_health"]) + "%"
     parts = "Không ghi nhận cảnh báo" if r["is_genuine_parts"] else "Cần xác minh"
+    defects = "".join(f"<li>{escape(x)}</li>" for x in r.get("exterior_defects",[]))
     html = f"""<!doctype html><html lang="vi"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ReTech · Hộ chiếu thiết bị xanh</title>
@@ -79,9 +87,9 @@ footer{{padding:0 24px 24px;color:#556b61;font-size:.85rem}}main{{overflow-wrap:
 <h1>{escape(r['phone_model'])}</h1>Giá bán lại tham khảo<br><strong>{vnd(r['suggested_price'])}</strong>
 <p>{escape(r['audit_id'])}</p></header><section>
 <h2>Ngoại quan {r['overall_grade']} · Pin {battery}</h2>
-<p>{escape(r['hardware_summary'])}</p><p>Linh kiện · {parts}</p>
+<ul>{defects}</ul><p>{escape(r['hardware_summary'])}</p><p>Linh kiện · {parts}</p>
 <ul><li>Giá tham chiếu<b>{vnd(r['original_market_price'])}</b></li>{rows}</ul>
 <h2>Khả năng tái sử dụng</h2><p>{escape(r['ai_advice'])}</p>
-<aside>CO₂ có thể tránh nếu dùng tiếp thay cho mua mới · <b>{r['co2_saved_kg']} kg</b><br>Ước tính theo kịch bản, chưa đo lường thực tế.</aside>
-</section><footer>Kết quả demo dựa trên thông tin khai báo. Không chứng nhận chất lượng hoặc quyền sở hữu. Liên kết tạm thời có hiệu lực tối đa 30 phút.</footer></main></html>"""
+<aside>CO₂e tham khảo theo kịch bản dùng lại · <b>{co2_label(r)}</b><br>Ước tính theo kịch bản, chưa đo lường thực tế.</aside>
+</section><footer>Bản thử nghiệm. Kiểm tra theo phương pháp ghi ở trên. Không chứng nhận chất lượng hoặc quyền sở hữu. Liên kết tạm thời có hiệu lực tối đa 30 phút.</footer></main></html>"""
     return HTMLResponse(html,headers=headers)

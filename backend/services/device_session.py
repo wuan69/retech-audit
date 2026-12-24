@@ -1,5 +1,7 @@
 """Short-lived device identity, owned by the backend. No OCR images kept."""
 import os
+from datetime import datetime, timezone, timedelta
+from backend.services import local_store
 import re
 from collections import OrderedDict
 from dataclasses import dataclass
@@ -13,7 +15,7 @@ from fastapi import APIRouter, File, Header, HTTPException, Response, UploadFile
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from backend.services.image_audit import save_image
-from backend.services.pricing_engine import DEMO_CSV, load_phone_price, UnknownPhoneModel, PriceDataError
+from backend.services.pricing_engine import price_source, load_phone_price, UnknownPhoneModel, PriceDataError
 from tests.contracts import MOCK_CLIENT_INPUT
 
 router = APIRouter(prefix="/api/v1/device-session", tags=["Device session"])
@@ -34,10 +36,11 @@ class Session:
     model: str
     mode: str
     expires: float
+    created_at: datetime
 
 
 def read_identity(path: Path):
-    """Adapter for KHMT1's future server-side function. No client-supplied fallback."""
+    """Adapter for KHMT1 device OCR. No client-supplied fallback."""
     from backend import ai_engine
     reader = getattr(ai_engine, "audit_device_info", None)
     if not callable(reader):
@@ -50,6 +53,10 @@ def read_identity(path: Path):
 
 
 def resolve_identity(raw):
+    if isinstance(raw,dict) and raw.get("is_valid") is False:
+        raise HTTPException(422,"Ảnh thông tin thiết bị không hợp lệ. Hãy chụp lại.")
+    if isinstance(raw,dict) and raw.get("is_valid") is True:
+        raw={k:v for k,v in raw.items() if k!="is_valid"}
     try:
         info = Identity.model_validate(raw)
     except ValidationError as exc:
@@ -83,26 +90,32 @@ def begin(response: Response, info: UploadFile | None = File(None),
         model = MOCK_CLIENT_INPUT["phone_model"]
     elif mode == "real":
         if info is None:
-            raise HTTPException(422,"Thiếu ảnh Giới thiệu thiết bị.")
+            raise HTTPException(422,"Cần ảnh Giới thiệu để khóa đúng dòng máy và dung lượng.")
         with TemporaryDirectory(prefix="retech-info-") as tmp:
             model = resolve_identity(read_identity(save_image(info,"info",Path(tmp))))
     else:
         raise HTTPException(503,"Chế độ kiểm định không khả dụng.")
     try:
-        canonical = load_phone_price(model, DEMO_CSV)["phone_model"]
+        from backend.services import live_pricing
+        canonical = (live_pricing.canonical(model) if live_pricing.enabled(mode)
+                     else load_phone_price(model, price_source(mode))["phone_model"])
     except UnknownPhoneModel as exc:
-        raise HTTPException(404,"Chưa có giá cho đúng mẫu máy và dung lượng. Không tự thay bằng mẫu khác.") from exc
+        raise HTTPException(
+            404,
+            f"Đã nhận diện: {model} — nhưng chưa có giá trong bảng dữ liệu.",
+        ) from exc
     except PriceDataError as exc:
         raise HTTPException(503,"Kiểm tra bảng giá.") from exc
     token = token_urlsafe(32)
     with _lock:
         now = monotonic()
         _purge(now)
-        if previous:
+        if previous in _sessions:
+            local_store.revoke(previous)
             _sessions.pop(previous,None)
         if len(_sessions) >= MAX_SESSIONS:
             raise HTTPException(503,"Đã đầy phiên thử nghiệm. Vui lòng thử lại sau.")
-        _sessions[token] = Session(canonical,mode,now+TTL)
+        _sessions[token] = Session(canonical,mode,now+TTL,datetime.now(timezone.utc))
     response.headers["Cache-Control"]="no-store"
     return {"session_id": token,"phone_model":canonical,"source":mode,
             "expires_in":TTL}
@@ -124,4 +137,19 @@ def bind(client, token, mode):
 @router.delete("",status_code=204)
 def close(token: str = Header(alias="X-Device-Session")):
     with _lock:
+        if token in _sessions:
+            local_store.revoke(token)
         _sessions.pop(token,None)
+
+
+def persist(token, result, details, passport):
+    # A close/rotation cannot race the final session check and commit.
+    with _lock:
+        _purge(monotonic())
+        s=_sessions.get(token)
+        if not s or s.model!=result["phone_model"] or s.mode!=details["mode"]:
+            raise HTTPException(401,"Phiên đã thay đổi hoặc hết hạn.")
+        session=dict(token_hash=local_store.digest(token),mode=s.mode,
+                     created_at=s.created_at.isoformat(),
+                     expires_at=(s.created_at+timedelta(seconds=TTL)).isoformat())
+        local_store.save_audit(result,details=details,session=session,passport=passport)

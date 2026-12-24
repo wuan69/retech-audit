@@ -1,10 +1,10 @@
 import os
-from typing import Literal, Optional
 from dotenv import load_dotenv
 from PIL import Image
 from pydantic import BaseModel, Field
 from google import genai
 from google.genai import types
+from typing import Annotated, Literal, Optional
 
 load_dotenv()
 MODEL_ID = "gemini-3.5-flash-lite"
@@ -16,7 +16,8 @@ class ExteriorAuditSchema(BaseModel):
     defects: list[str] = Field(
         description="Danh sách các vết trầy xước, nứt vỡ, cấn móp phát hiện được trên 4 góc máy (bằng tiếng Việt ngắn gọn). Trả về list rỗng nếu máy đẹp hoàn hảo."
     )
-    confidence: float = Field(
+    # *
+    confidence: Annotated[float, Field(ge=0.0, le=1.0)] = Field(
         description="Độ tự tin của đánh giá từ 0.0 đến 1.0"
     )
 # Bên trong
@@ -115,4 +116,61 @@ def audit_battery_ocr(screenshot_paths: list[str]) -> dict:
     )
 
     result = BatteryAndLogSchema.model_validate_json(response.text)
+    return result.model_dump()
+
+def analyze_phone_images(exterior_paths: list[str], battery_paths: list[str]) -> dict:
+    return {
+        "exterior": audit_exterior(exterior_paths),
+        "battery": audit_battery_ocr(battery_paths),
+    }
+class DeviceInfoSchema(BaseModel):
+    device_model: str = Field(
+        description=(
+            "Tên thương mại của dòng máy (ví dụ: 'iPhone 13', 'POCO F2 Pro', 'OPPO A2 5G'). "
+            "TUYỆT ĐỐI không kèm dung lượng GB/TB và không lấy tên người dùng tự đặt."
+        )
+    )
+    storage_gb: int = Field(
+        ge=1,
+        le=16384,
+        description="Tổng dung lượng bộ nhớ tính bằng GB (64, 128, 256, 512, 1024...)."
+    )
+
+
+def audit_device_info(image_path: str) -> dict:
+    """
+    Đọc ảnh chụp màn hình Cài đặt -> Giới thiệu thiết bị (About).
+    Trả về đúng chuẩn Identity của device_session.py: {'device_model': str, 'storage_gb': int}.
+    """
+    if not os.path.exists(image_path):
+        raise FileNotFoundError(f"Không tìm thấy ảnh giới thiệu thiết bị tại: {image_path}")
+
+    client = _get_client()
+    with Image.open(image_path) as im:
+        pil_image = im.copy()
+
+    prompt = (
+        "Bạn là kỹ thuật viên kiểm tra thông tin thiết bị di động từ ảnh chụp màn hình "
+        "Cài đặt -> Giới thiệu (About).\n"
+        "QUY TẮC BẮT BUỘC:\n"
+        "1. TUYỆT ĐỐI BỎ QUA tên người dùng tự đặt ở mục 'Tên thiết bị' (ví dụ: 'Tấn Nhàng', 'iPhone của Nam').\n"
+        "2. Ưu tiên đọc theo thứ tự:\n"
+        "   - iPhone: đọc dòng 'Tên kiểu máy' (Model Name).\n"
+        "   - Android: đọc 'Kiểu máy / Model' (ví dụ: PJU110, SM-S918B) hoặc mã ROM (ví dụ: 14.0.1.0(SJKMIXM)) "
+        "kết hợp thông số phần cứng (chip, Android/MIUI/ColorOS) để suy ra tên thương mại gốc.\n"
+        "3. device_model: chỉ ghi tên dòng máy, KHÔNG ghi kèm GB/TB hay mã vùng (như VN/A).\n"
+        "4. storage_gb: đọc TỔNG dung lượng bộ nhớ (mẫu số sau dấu /, ví dụ '123.9 GB / 256 GB' -> 256; '1 TB' -> 1024)."
+    )
+
+    response = client.models.generate_content(
+        model=MODEL_ID,
+        contents=[prompt, pil_image],
+        config=types.GenerateContentConfig(
+            response_mime_type="application/json",
+            response_schema=DeviceInfoSchema,
+            temperature=0.0,
+        ),
+    )
+
+    result = DeviceInfoSchema.model_validate_json(response.text)
     return result.model_dump()

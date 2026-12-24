@@ -1,0 +1,21 @@
+{
+  "as_of": "2026-12-23",
+  "repairs": {
+    "iPhone 11 Pro": {
+      "battery": [920000, "Pisen chuẩn", "https://dienthoaivui.com.vn/the-san-pham/pisen"],
+      "screen": [1250000, "GENA A+", "https://dienthoaivui.com.vn/thay-man-hinh-iphone-11-pro"]
+    },
+    "iPhone 13": {
+      "battery": [1050000, "Pisen chuẩn", "https://dienthoaivui.com.vn/thay-pin/thay-pin-dien-thoai-iphone"]
+    },
+    "iPhone 14 Pro": {
+      "battery": [1295000, "Pisen chuẩn", "https://dienthoaivui.com.vn/thay-pin-iphone-14-pro"],
+      "screen": [3500000, "GENA A+", "https://dienthoaivui.com.vn/thay-man-hinh-iphone-14-pro"]
+    }
+  },
+  "production": {
+    "iPhone 11 Pro 64GB": [80,83,"https://www.apple.com/vn/environment/pdf/products/iphone/iPhone_11_Pro_PER_sept2019.pdf"],
+    "iPhone 13 128GB": [64,81,"https://www.apple.com/vn/environment/pdf/products/iphone/iPhone_13_PER_Sept2021.pdf"],
+    "iPhone 14 Pro 128GB": [65,81,"https://www.apple.com/environment/pdf/products/iphone/iPhone_14_Pro_PER_Sept2022.pdf"]
+  }
+}

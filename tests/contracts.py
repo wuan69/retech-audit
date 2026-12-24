@@ -31,20 +31,20 @@ MOCK_AI_BATTERY_RESULT = {
 
 # 4. Dữ liệu trọn gói từ Backend (KHMT 2) trả về cho Web (KTPM) hiển thị
 MOCK_FINAL_API_RESPONSE = {
-    "audit_id": "RT-20261207-001",
+    "audit_id": "RT-20261207-000000000001",
     "phone_model": "iPhone 13 128GB",
     "original_market_price": 10500000,
-    "suggested_price": 8850000,
-    "price_deductions": [
-        {"reason": "Ngoại quan Grade B (trầy viền nhẹ)", "amount": -800000},
-        {"reason": "Pin còn 82% (gần ngưỡng thay pin)", "amount": -850000}
-    ],
+    "suggested_price": 8965000,
+    "price_deductions": [{'reason': 'Ngoại quan Grade B · 7% giá tham chiếu', 'amount': -735000}, {'reason': 'Pin còn 82% · 8/10 chi phí thay pin', 'amount': -800000}],
     "overall_grade": "B",
+    "exterior_defects": MOCK_AI_EXTERIOR_RESULT["defects"].copy(),
     "battery_health": 82,
     "is_genuine_parts": True,
-    "hardware_summary": "Cảm ứng, Màn hình, Loa/Mic, Cảm biến: Đạt chuẩn",
+    "hardware_summary": 'Tự khai / mẫu · Cảm ứng: Đạt; Màn hình: Đạt; Loa/Mic: Đạt; Cảm biến/định vị: Đạt',
     "system_log_note": "Ghi nhận nhật ký ResetCounter (cần kiểm tra chi tiết Boot failure count)",
     "co2_saved_kg": 68.5,
     "qr_code_base64": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
-    "ai_advice": "Máy còn nguyên bản, hoạt động ổn định. Nên thay pin mới (chi phí khoảng 800k) để đạt hiệu năng tối ưu."
+    "ai_advice": 'Chưa đủ cơ sở xếp mức tái sử dụng. Cần đối chiếu ResetCounter với Boot failure count. DEMO · Giá và CO₂ theo dữ liệu mẫu. AI mẫu. Dòng máy mẫu, chưa xác thực thiết bị.'
 }
+
+# valuation chỉ có trong luồng báo giá trực tiếp. qr_code_base64 ở trên là ảnh mẫu.

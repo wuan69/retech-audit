@@ -11,3 +11,6 @@ opencv-python-headless>=4.10
 pytest>=8
 zxing-cpp>=2.3
 httpx2>=2.18
+beautifulsoup4>=4.12,<5
+-r requirements-ml.txt
+psycopg[binary]>=3.2,<4

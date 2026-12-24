@@ -14,7 +14,7 @@ main{padding-top:calc(20px + env(safe-area-inset-top));padding-bottom:calc(20px 
 @media print{body *{visibility:hidden}#card,#card *{visibility:visible}#card{position:absolute;top:0;left:0;width:100%;font-size:12px}#card header,#card small,#price{color:black}#qr{max-width:270px}#card a,#print{display:none}main>*:not(:last-child){display:none}}
 input[type=file]{display:block;max-width:100%;margin:8px 0 16px}#model{font-size:1.35rem}#identity{color:#296348}
 </style></head>
-<body><main><header><p>RETECH AUDIT / KHMT 2 · 1.6</p><h1>Sandbox kiểm tra phần cứng</h1><p class="notice">Bản DEMO. Giá và CO₂ dùng dữ liệu mẫu. Bài test trình duyệt không thay thế kiểm định của kỹ thuật viên.</p></header>
+<body><main><header><p>RETECH AUDIT / KHMT2 · 3.3</p><h1>Kiểm tra phần cứng</h1><p class="notice">Dữ liệu mẫu</p></header>
 <section class="panel">
 <small>THIẾT BỊ KIỂM ĐỊNH</small>
 <h2 id="model">Đang kết nối…</h2>
@@ -22,7 +22,7 @@ input[type=file]{display:block;max-width:100%;margin:8px 0 16px}#model{font-size
 <div id="upload" hidden>
 <label>Ảnh Giới thiệu có tên kiểu máy và tổng dung lượng
 <input id="info" type="file" accept="image/jpeg,image/png"></label>
-<p>Che số sê-ri, IMEI và thông tin cá nhân. Chỉ gửi ảnh khi bạn đồng ý cho dịch vụ AI phân tích.</p>
+<p>Gemini xử lý ảnh · Ẩn IMEI và số sê-ri.</p>
 </div>
 <button id="start" disabled>Tạo phiên</button>
 <p id="secure"></p></section>
@@ -38,14 +38,14 @@ input[type=file]{display:block;max-width:100%;margin:8px 0 16px}#model{font-size
 <small>Ai có liên kết đều xem được kết quả trong tối đa 30 phút. Nếu tắt, QR chứa văn bản.</small>
 <p><button id="submit" class="primary" disabled>Định giá bằng kết quả test</button></p>
 <details id="examples" open><summary>So sánh bằng dữ liệu mẫu</summary>
-<p>Giữ nguyên ngoại quan B, pin 82%. Lỗi dưới đây chỉ áp dụng khi bấm nút chạy mẫu.</p>
+<p>Mẫu · Ngoại quan B · Pin 82%</p>
 <div class="choices">
 <label><input type="checkbox" id="badTouch"> Liệt cảm ứng</label>
 <label><input type="checkbox" id="badScreen"> Ám màn</label>
 <label><input type="checkbox" id="badAudio"> Lỗi loa/mic</label>
 <label><input type="checkbox" id="badSensor"> Lỗi cảm biến</label>
 </div>
-<button id="mock">Chạy API bằng mock (không phải test máy)</button></details>
+<button id="mock">Chạy mẫu</button></details>
 <p id="apiStatus" role="status"></p>
 <article id="card" hidden>
 <header><small>RETECH / HỘ CHIẾU THIẾT BỊ XANH · DEMO</small>
@@ -60,7 +60,7 @@ input[type=file]{display:block;max-width:100%;margin:8px 0 16px}#model{font-size
 </div></article>
 <details><summary>JSON kết quả</summary><pre id="response"></pre></details>
 </section></main>
-<script src="../../frontend/assets/hardware_test.js?v=160"></script>
+<script src="../../frontend/assets/hardware_test.js?v=330"></script>
 <script>
 const $=id=>document.getElementById(id);
 const mock={screen_touch_ok:true,screen_dead_pixel:false,speaker_mic_ok:true,gyro_gps_ok:true};
@@ -117,7 +117,7 @@ async function begin(){
     $("upload").hidden=true;
     $("hardware").hidden=$("results").hidden=false;
     $("photos").hidden=mode==="mock"; $("examples").hidden=mode!=="mock";
-    $("photoHint").textContent=mode==="real"?"Khi định giá, 5 ảnh này sẽ được gửi cho AI phân tích.":"Chỉ dùng đúng 5 ảnh mẫu phone_01.";
+    $("photoHint").textContent=mode==="real"?"Gemini xử lý 5 ảnh kiểm định.":"Ảnh mẫu · phone_01";
     $("submit").textContent=mode==="mock"?"Định giá bằng kết quả test":"Gửi 5 ảnh và định giá";
     tester=new ReTechHardware.HardwareTest($("hardware"),invalidate);
     refresh();
@@ -140,12 +140,12 @@ async function init(){
     mode=health.audit_mode;
     if(mode==="real" && !health.device_ocr_ready){
       $("model").textContent="Chưa có OCR thông tin thiết bị";
-      $("identity").textContent="Đang chờ KHMT1. Chạy start_demo để thử phiên mẫu.";
+      $("identity").textContent="Nhận diện chưa sẵn sàng.";
       return;
     }
-    if(mode==="real")endSession("Cần OCR từ KHMT1 và bảng giá đúng dòng máy.");
+    if(mode==="real")endSession("Chưa xác định thiết bị.");
     else await begin();
-  }catch{endSession("Không kết nối được server. Hãy mở qua đường dẫn của start_demo.");}
+  }catch{endSession("Không kết nối được server.");}
 }
 function refresh(){
   if(!tester)return;
@@ -154,7 +154,7 @@ function refresh(){
   try{
     const data=tester.getClientInput(device.phone_model);
     $("input").textContent=JSON.stringify(data,null,2);
-    $("status").textContent="Đã đủ 6 mục để định giá. Camera được báo cáo riêng trên máy.";
+    $("status").textContent="Hoàn tất 6/6 · Camera riêng";
     $("submit").disabled=busy;
   }catch(error){
     $("input").textContent="Chưa đủ kết quả.";
@@ -168,7 +168,7 @@ function invalidate(){
   refresh();
 }
 init();
-$("secure").textContent=isSecureContext?"Kết nối hỗ trợ yêu cầu quyền camera, mic, cảm biến và định vị.":"HTTP LAN · Dùng HTTPS để kiểm tra camera, mic, cảm biến và định vị trên điện thoại.";
+$("secure").textContent=isSecureContext?"Kết nối an toàn":"HTTP LAN · Dùng HTTPS để kiểm tra camera, mic, cảm biến và định vị trên điện thoại.";
 for(const el of document.querySelectorAll("select, input")) el.onchange=invalidate;
 function render(r,path,kind,local){
   const {qr_code_base64,...rest}=r;
@@ -188,7 +188,7 @@ function render(r,path,kind,local){
     row.append(label,amount); $("breakdown").append(row);
   }
   $("advice").textContent=r.ai_advice;
-  $("carbon").textContent=`CO₂ có thể tránh nếu thay cho việc mua mới · ${r.co2_saved_kg} kg (ước tính)`;
+  $("carbon").textContent=`CO₂ có thể tránh nếu thay cho việc mua mới · ${r.co2_saved_kg == null ? "Đang cập nhật" : r.co2_saved_kg+" kg"} (ước tính)`;
   $("qr").src=qr_code_base64; $("qr").hidden=false;
   $("open").hidden=!path;
   if(path) $("open").href=path;

@@ -1,5 +1,7 @@
 """Provisional KHMT2 rules. All fixture costs are illustrative, not market research."""
 import csv
+import os
+from backend.services.diagnostics import Measurements
 import json
 import re
 from datetime import datetime, timezone
@@ -17,6 +19,19 @@ REAL_CSV = ROOT / "data/phone_prices.csv"
 RULES_PATH = ROOT / "data/pricing_rules.json"
 MONEY_FIELDS = ("market_price_vnd", "battery_cost_vnd", "screen_cost_vnd", "speaker_mic_cost_vnd", "sensor_cost_vnd")
 REQUIRED_FIELDS = {"phone_model", "co2_kg", *MONEY_FIELDS}
+
+MARKET = ROOT / "data/market.json"
+
+
+def price_source(mode):
+    if mode=="replay" and os.getenv("REPLAY_MARKET")=="1":
+        return MARKET
+    if mode=="real" and os.getenv("PRICE_SOURCE","market")=="market":
+        return MARKET
+    if mode == "real" and os.getenv("PRICE_SOURCE","demo") == "catalog":
+        return REAL_CSV
+    return DEMO_CSV
+
 
 class UnknownPhoneModel(ValueError):
     pass
@@ -82,8 +97,38 @@ def _money(value: Decimal) -> int:
     return int(value.quantize(Decimal("1"), rounding=ROUND_HALF_UP))
 
 
-def load_phone_price(phone_model: str, csv_path: Path) -> dict:
+def load_phone_price(phone_model: str, csv_path: Path, *, live_info=None) -> dict:
     """Exact model match ignoring surrounding spaces and letter case."""
+    if Path(csv_path)==MARKET:
+        from backend.services.market import quote
+        info=live_info if live_info is not None else quote(phone_model)
+        if live_info is not None and info["model"]!=phone_model:
+            raise PriceDataError("Phiên bản báo giá không khớp.")
+        if not info or not info["ready"]:
+            raise UnknownPhoneModel("Thiếu giá thị trường đủ tin cậy cho "+phone_model)
+        model=info["model"]
+        row=dict.fromkeys(MONEY_FIELDS,0)
+        row.update(phone_model=model,co2_kg=None,missing_costs=True)
+        if os.getenv("RETECH_PRICE_DSN") or (REAL_CSV.exists() and REAL_CSV.stat().st_size):
+            try:
+                row=load_phone_price(model,REAL_CSV)
+            except UnknownPhoneModel:
+                pass
+        if row.get("missing_costs"):
+            from backend.services.evidence import supplement
+            try:
+                supplement(row)
+            except (OSError, ValueError, KeyError, TypeError, IndexError) as exc:
+                raise PriceDataError("Kiểm tra dữ liệu tham chiếu.") from exc
+        row.update(market_price_vnd=info["price"],market_info=info)
+        return row
+    if Path(csv_path)==REAL_CSV and os.getenv("RETECH_PRICE_DSN"):
+        from backend.services.price_repository import postgres_price
+        return postgres_price(phone_model)
+    return csv_price(phone_model,csv_path)
+
+
+def csv_price(phone_model, csv_path):
     try:
         with Path(csv_path).open(encoding="utf-8-sig", newline="") as stream:
             reader = csv.DictReader(stream)
@@ -101,8 +146,9 @@ def load_phone_price(phone_model: str, csv_path: Path) -> dict:
             if not value.is_finite() or value < 0 or value != value.to_integral_value():
                 raise PriceDataError(f"Giá trị VND không hợp lệ: {name}.")
             out[name] = int(value)
-        co2 = Decimal(row["co2_kg"])
-        if not co2.is_finite() or co2 < 0 or out["market_price_vnd"] <= 0:
+        raw_co2 = (row["co2_kg"] or "").strip()
+        co2 = Decimal(raw_co2) if raw_co2 else None
+        if (co2 is not None and (not co2.is_finite() or co2 < 0)) or out["market_price_vnd"] <= 0:
             raise PriceDataError("Giá thị trường hoặc hệ số CO₂ không hợp lệ.")
         out["co2_kg"] = co2
         return out
@@ -110,14 +156,21 @@ def load_phone_price(phone_model: str, csv_path: Path) -> dict:
         raise PriceDataError("Không thể đọc bảng giá hợp lệ.") from exc
 
 
-def calculate_final_audit(client_input: dict, ai_exterior: dict, ai_battery: dict, *, price_csv: Path | None = None, rules_path: Path | None = None, source: str = "mock") -> dict:
+def calculate_final_audit(client_input: dict, ai_exterior: dict, ai_battery: dict, *, price_csv: Path | None = None, rules_path: Path | None = None, source: str = "mock", measurements: Measurements | None = None, live_info=None, details=None) -> dict:
     """3 arguments follow verify_integration.py. Default dataset is DEMO only."""
-    client = ClientInput.model_validate(client_input)
+    client = measurements.pricing_flags() if measurements else ClientInput.model_validate(client_input)
     exterior = AIExteriorResult.model_validate(ai_exterior)
     battery = AIBatteryResult.model_validate(ai_battery)
     path = Path(price_csv) if price_csv is not None else DEMO_CSV
-    row = load_phone_price(client.phone_model, path)
+    row = load_phone_price(client.phone_model, path, live_info=live_info)
     cfg = load_pricing_rules(rules_path if rules_path is not None else RULES_PATH)
+    if details is not None:
+        details.update(mode=source,hardware=client.model_dump(exclude={"phone_model"}),
+            measurements=measurements.model_dump() if measurements else None,
+            statuses=measurements.statuses() if measurements else None,
+            exterior=exterior.model_dump(),battery=battery.model_dump(),rules=cfg,
+            price=row, source=("live" if live_info else "market" if path==MARKET else
+                "demo" if path==DEMO_CSV else "postgres" if os.getenv("RETECH_PRICE_DSN") else "csv"))
     base = row["market_price_vnd"]
     remaining = base
     deductions = []
@@ -136,6 +189,16 @@ def calculate_final_audit(client_input: dict, ai_exterior: dict, ai_battery: dic
         raise PriceDataError("Giá ngoại quan B không được cao hơn C.")
     grade_cost = grade_costs[exterior.grade]
     review = []
+    missing=[]
+    required = [
+        ("pin","battery",battery.battery_health_percent is not None and battery.battery_health_percent < cfg["battery_zero_at"]),
+        ("màn hình","screen",client.screen_dead_pixel or not client.screen_touch_ok),
+        ("loa/mic","speaker_mic",not client.speaker_mic_ok),
+        ("cảm biến","sensor",not client.gyro_gps_ok)]
+    if path==MARKET:
+        missing=[name for name,key,needed in required if needed and not row[key+"_cost_vnd"]]
+        if missing:
+            review.append("bổ sung chi phí chưa khấu trừ cho "+", ".join(missing))
     # A low-confidence result needs manual review before pricing cosmetic wear.
     uncertain = exterior.confidence < 0.70
     if uncertain:
@@ -191,6 +254,13 @@ def calculate_final_audit(client_input: dict, ai_exterior: dict, ai_battery: dic
     if not client.gyro_gps_ok:
         deduct(f"Cảm biến/định vị không đạt · {cfg['sensor_pct']}% chi phí sửa", _percent(row["sensor_cost_vnd"], cfg["sensor_pct"]))
         charged.add("sensor")
+    if path==MARKET:
+        if not row["screen_cost_vnd"] and not glass:
+            charged.discard("screen")
+        if not row["speaker_mic_cost_vnd"]:
+            charged.discard("audio")
+        if not row["sensor_cost_vnd"]:
+            charged.discard("sensor")
     if not battery.is_genuine_parts:
         if _parts_overlap(battery.raw_warning_text or "", charged):
             review.append("chưa trừ thêm linh kiện vì có thể trùng chi phí đã tính")
@@ -206,11 +276,35 @@ def calculate_final_audit(client_input: dict, ai_exterior: dict, ai_battery: dic
         "Cảm biến/định vị: " + ("Đạt" if client.gyro_gps_ok else "Không đạt"),
     ])
     # An indicative scenario value, not measured avoided emissions or carbon credits.
-    co2 = float(row["co2_kg"]) if remaining > 0 else 0.0
+    if measurements:
+        hardware = measurements.summary()
+        pending = measurements.pending()
+        if pending:
+            review.append("đo lại " + ", ".join(pending) + " (chưa khấu trừ các mục thiếu bằng chứng)")
+    else:
+        hardware = "Tự khai / mẫu · " + hardware
+    co2 = None if row["co2_kg"] is None else (float(row["co2_kg"]) if remaining > 0 or path==MARKET else 0.0)
     audit_id = f"RT-{datetime.now(timezone.utc):%Y%m%d}-{uuid4().hex[:12].upper()}"
     advice = [reuse_advice(client, exterior, battery, row, remaining, battery_discount,
                            grade_cost, lo, hi, review, glass)]
-    advice.append("DEMO · Giá bán lại giữa cá nhân và CO₂ là ước tính theo dữ liệu mẫu.")
+    if path==MARKET:
+        info=row["market_info"]
+        advice.append(f"DEMO · Trung vị giá rao bán lẻ máy cũ từ {info['count']} cửa hàng, độ tin cậy {info['confidence'].lower()}. Giá thu mua thực tế có thể khác.")
+        if live_info is not None:
+            v=info["valuation"]
+            advice.append(f"Giá mới lúc {max(r['at'] for r in v['sources'])[11:19]} UTC+7. Trung vị {v['median_vnd']:,} đ. "+
+                          (f"ML thử nghiệm {v['ml_vnd']:,} đ, trọng số {v['ml_percent']}%." if v["ml_percent"]
+                           else "Chỉ dùng trung vị. "+v["note"]))
+        if missing:
+            advice.append("Thiếu chi phí sửa theo máy. Giá tạm tính chưa gồm "+", ".join(missing)+".")
+        if row.get("repair_basis"):
+            advice.append("Mốc sửa tham khảo tại Điện Thoại Vui · "+", ".join(row["repair_basis"])+".")
+        if row.get("carbon_basis"):
+            advice.append(row["carbon_basis"]+". Kịch bản dùng lại thay một máy mới tương đương, chưa trừ phát thải sửa chữa. Không phải lượng giảm đã đo.")
+        used=[r for r in info["rows"] if not r["reason"]]
+        advice.append("Nguồn giá · "+", ".join(r["shop"] for r in used)+". Mốc cũ nhất "+min(r["at"] for r in used)[:10]+".")
+    else:
+        advice.append("DEMO · Giá và CO₂ chỉ mang tính tham khảo." if path == REAL_CSV else "DEMO · Giá và CO₂ theo dữ liệu mẫu.")
     advice.append({"mock": "AI mẫu.", "replay": "Dùng kết quả lưu của phone_01.", "real": "AI trực tiếp."}[source])
     advice.append("Chưa xác thực máy vật lý." if source == "real" else "Dòng máy mẫu, chưa xác thực thiết bị.")
     notes = []
@@ -243,5 +337,8 @@ def calculate_final_audit(client_input: dict, ai_exterior: dict, ai_battery: dic
         suggested_price=remaining, price_deductions=deductions, overall_grade=exterior.grade,
         battery_health=health, is_genuine_parts=battery.is_genuine_parts, hardware_summary=hardware,
         system_log_note="; ".join(notes) or None, co2_saved_kg=co2, qr_code_base64=qr, ai_advice=" ".join(advice),
+        # quang thêm
+        exterior_defects=exterior.defects,
+        **({"valuation":live_info["valuation"]} if live_info else {}),
     )
-    return result.model_dump()
+    return result.model_dump(exclude_unset=True)
