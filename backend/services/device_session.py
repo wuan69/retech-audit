@@ -45,11 +45,27 @@ def read_identity(path: Path):
     try:
         result = reader(str(path))
     except Exception as exc:
+        # quang thêm
+        print(">>> LOI OCR:", repr(exc))
         raise HTTPException(502, "Không đọc được thông tin thiết bị. Hãy thử lại.") from exc
     return result
 
 
+# def resolve_identity(raw):
+#     try:
+#         info = Identity.model_validate(raw)
+#     except ValidationError as exc:
+#         raise HTTPException(422,"Cần đọc rõ tên kiểu máy và tổng dung lượng. Hãy chụp lại.") from exc
+#     name = " ".join(info.device_model.split())
+#     if not name or re.search(r"\d+\s*(GB|TB)\b",name,re.I):
+#         raise HTTPException(422,"Tên kiểu máy phải tách riêng dung lượng.")
+#     return f"{name} {info.storage_gb}GB"
+# quang sửa theo nhàng
 def resolve_identity(raw):
+    if isinstance(raw, dict) and raw.get("is_valid_phone_image") is False:
+        raise HTTPException(422, raw.get("error_reason") or "Ảnh không phải thông tin điện thoại hợp lệ. Hãy chụp lại.")
+    if isinstance(raw, dict):
+        raw = {"device_model": raw.get("device_model"), "storage_gb": raw.get("storage_gb")}
     try:
         info = Identity.model_validate(raw)
     except ValidationError as exc:
@@ -57,8 +73,7 @@ def resolve_identity(raw):
     name = " ".join(info.device_model.split())
     if not name or re.search(r"\d+\s*(GB|TB)\b",name,re.I):
         raise HTTPException(422,"Tên kiểu máy phải tách riêng dung lượng.")
-    return f"{name} {info.storage_gb}GB"
-
+    return f"{name} {info.storage_gb}GB", name, info.storage_gb
 
 def _purge(now):
     while _sessions and next(iter(_sessions.values())).expires <= now:
@@ -75,32 +90,27 @@ def ocr_ready():
 
 @router.post("")
 def begin(response: Response, info: UploadFile | None = File(None),
-          previous: str | None = Header(None, alias="X-Device-Session")):
+        previous: str | None = Header(None, alias="X-Device-Session")):
     mode = os.getenv("AUDIT_MODE","mock")
     if mode in ("mock","replay"):
         if info is not None:
             raise HTTPException(422,"Chế độ mẫu không nhận ảnh thông tin thật.")
         model = MOCK_CLIENT_INPUT["phone_model"]
-    # elif mode == "real":
-    #     if info is None:
-    #         raise HTTPException(422,"Thiếu ảnh Giới thiệu thiết bị.")
-    #     with TemporaryDirectory(prefix="retech-info-") as tmp:
-    #         model = resolve_identity(read_identity(save_image(info,"info",Path(tmp))))
-    # quang sửa
+        device_model, storage_gb = model, None
     elif mode == "real":
         if info is None:
-            # Tạm fallback tên máy mẫu khi chưa bật OCR Giới thiệu thiết bị
-            model = MOCK_CLIENT_INPUT["phone_model"]
-        else:
-            with TemporaryDirectory(prefix="retech-info-") as tmp:
-                model = resolve_identity(read_identity(save_image(info, "info", Path(tmp))))
-    # 
+            raise HTTPException(422,"Thiếu ảnh Giới thiệu thiết bị.")
+        with TemporaryDirectory(prefix="retech-info-") as tmp:
+            model, device_model, storage_gb = resolve_identity(read_identity(save_image(info,"info",Path(tmp))))
     else:
         raise HTTPException(503,"Chế độ kiểm định không khả dụng.")
     try:
         canonical = load_phone_price(model, DEMO_CSV)["phone_model"]
     except UnknownPhoneModel as exc:
-        raise HTTPException(404,"Chưa có giá cho đúng mẫu máy và dung lượng. Không tự thay bằng mẫu khác.") from exc
+        raise HTTPException(
+            404,
+            f"Đã nhận diện: {model} — nhưng chưa có giá trong bảng dữ liệu.",
+        ) from exc
     except PriceDataError as exc:
         raise HTTPException(503,"Kiểm tra bảng giá.") from exc
     token = token_urlsafe(32)
@@ -113,8 +123,16 @@ def begin(response: Response, info: UploadFile | None = File(None),
             raise HTTPException(503,"Đã đầy phiên thử nghiệm. Vui lòng thử lại sau.")
         _sessions[token] = Session(canonical,mode,now+TTL)
     response.headers["Cache-Control"]="no-store"
-    return {"session_id": token,"phone_model":canonical,"source":mode,
-            "expires_in":TTL}
+    # return {"session_id": token,"phone_model":canonical,"source":mode,
+    #         "expires_in":TTL}
+    return {
+        "session_id": token,
+        "phone_model": canonical,
+        "device_model": device_model,
+        "storage_gb": storage_gb,
+        "source": mode,
+        "expires_in": TTL,
+        }
 
 
 def bind(client, token, mode):
