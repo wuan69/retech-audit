@@ -9,7 +9,7 @@ with sync_playwright() as p:
     errors, posts = [], []
     page.on("pageerror",lambda err: errors.append(str(err)))
     page.on("request",lambda r: posts.append(r.url) if r.method=="POST" else None)
-    page.goto(URL,wait_until="networkidle")
+    page.goto(URL.rstrip("/")+"/tests/test_khmt2_backend/test_hardware.html",wait_until="networkidle")
     def cam(key):
         return page.locator(f'[data-cam="{key}"]')
     expect(cam("results")).to_be_visible()

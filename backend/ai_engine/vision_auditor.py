@@ -1,31 +1,61 @@
 # ---
+import json
 import os
 from typing import Annotated, Literal, Optional
 from dotenv import load_dotenv
 from google import genai
 from google.genai import types
 from PIL import Image
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, ValidationError, StrictBool
 
 load_dotenv()
 MODEL_ID = "gemini-3.5-flash-lite"
 
+def _vision_result(text, schema):
+    """Allow a refusal without fabricated device/grade fields, also for v4.0."""
+    raw = json.loads(text)
+    if not isinstance(raw, dict):
+        raise ValueError("Invalid Vision response")
+    if "is_valid" in raw:
+        old = raw.pop("is_valid")
+        if "is_valid_phone_image" in raw and raw["is_valid_phone_image"] is not old:
+            raise ValueError("Conflicting Vision status")
+        raw["is_valid_phone_image"] = old
+    valid = raw.get("is_valid_phone_image")
+    reason = raw.get("error_reason")
+    if type(valid) is not bool or (reason is not None and not isinstance(reason,str)) or (valid and reason and reason.strip()):
+        raise ValueError("Invalid Vision status")
+    if not valid:
+        return {"is_valid_phone_image":False, "error_reason":reason}
+    fields = ("device_model","storage_gb") if schema is DeviceInfoSchema else ("confidence","grade","defects")
+    if any(raw.get(k) is None for k in fields):
+        return {"is_valid_phone_image":False, "error_reason":"Ảnh thiếu thông tin kiểm định. Hãy chụp lại."}
+    try:
+        return schema.model_validate(raw).model_dump()
+    except ValidationError:
+        if schema is DeviceInfoSchema:
+            return {"is_valid_phone_image": False, "error_reason": "Cần ảnh rõ tên máy và tổng dung lượng."}
+        raise
+
+
 class ExteriorAuditSchema(BaseModel):
-    is_valid_phone_image: bool = Field(
-        default=True,
+    visual_brand: Optional[Literal["Apple","Samsung","Google","OPPO","realme","Xiaomi","vivo","HONOR"]] = Field(
+        default=None, description="Thương hiệu nhìn rõ trên vỏ. Không chắc thì trả null."
+    )
+    is_valid_phone_image: StrictBool = Field(
         description="True nếu các ảnh đúng là ảnh điện thoại đủ rõ để kiểm định. False nếu là đồ vật khác, ảnh quá mờ/lóa hoặc không thấy máy.",
     )
     error_reason: Optional[str] = Field(
         default=None,
         description="Lý do ngắn gọn bằng tiếng Việt nếu ảnh không hợp lệ (null nếu hợp lệ).",
     )
-    grade: Literal["A", "B", "C"] = Field(
+    grade: Optional[Literal["A", "B", "C"]] = Field(default=None,
         description="A: Đẹp như mới, không trầy xước đáng kể; B: Trầy xước nhẹ hoặc cấn nhỏ ở viền/lưng; C: Nứt kính, móp nặng hoặc trầy xước sâu nhiều chỗ."
     )
-    defects: list[str] = Field(
+    defects: Optional[list[str]] = Field(default=None,
         description="Danh sách các vết trầy xước, nứt vỡ, cấn móp phát hiện được trên 4 góc máy (bằng tiếng Việt ngắn gọn). Trả về list rỗng nếu máy đẹp hoàn hảo."
     )
-    confidence: Annotated[float, Field(ge=0.0, le=1.0)] = Field(
+    confidence: Optional[Annotated[float, Field(ge=0.0, le=1.0)]] = Field(default=None,
         description="Độ tự tin của đánh giá từ 0.0 đến 1.0"
     )
 
@@ -51,22 +81,21 @@ class BatteryAndLogSchema(BaseModel):
     )
 
 class DeviceInfoSchema(BaseModel):
-    is_valid_phone_image: bool = Field(
-        default=True,
+    is_valid_phone_image: StrictBool = Field(
         description="True nếu ảnh đúng là màn hình Cài đặt -> Giới thiệu thiết bị đủ rõ để đọc. False nếu không phải ảnh thông tin điện thoại hoặc bị mờ/thiếu thông tin.",
     )
     error_reason: Optional[str] = Field(
         default=None,
         description="Lý do ngắn gọn bằng tiếng Việt nếu ảnh không hợp lệ (null nếu hợp lệ).",
     )
-    device_model: str = Field(
+    device_model: Optional[str] = Field(default=None,
         description=(
             "Tên thương mại của dòng máy (ví dụ: 'iPhone 13', 'POCO F2 Pro', 'OPPO A2 5G'). "
             "TUYỆT ĐỐI không kèm dung lượng GB/TB và không lấy tên người dùng tự đặt."
         )
     )
-    storage_gb: int = Field(
-        ge=1,
+    storage_gb: Optional[int] = Field(default=None,
+        strict=True, ge=1,
         le=16384,
         description="Tổng dung lượng bộ nhớ tính bằng GB (64, 128, 256, 512, 1024...).",
     )
@@ -96,7 +125,7 @@ def audit_exterior(image_paths: list[str]) -> dict:
         "QUY TẮC KIỂM TRA HỢP LỆ TRƯỚC KHI CHẤM ĐIỂM:\n"
         "- Nếu ảnh KHÔNG PHẢI điện thoại (đồ vật khác, người, phong cảnh, màn hình chụp tài liệu...) "
         "hoặc quá mờ/lóa không thể quan sát tình trạng máy: đặt is_valid_phone_image = false "
-        "và ghi rõ lý do vào error_reason để yêu cầu người dùng chụp lại.\n"
+        "và ghi rõ lý do vào error_reason, trả null cho các trường không đánh giá được.\n"
         "- Nếu hợp lệ: đặt is_valid_phone_image = true, error_reason = null, sau đó quan sát kỹ các góc máy, "
         "phân loại Grade A (đẹp 98-99%), Grade B (xước/cấn nhẹ), Grade C (nứt kính, móp nặng, trầy sâu) "
         "và liệt kê rõ từng lỗi bằng tiếng Việt."
@@ -112,8 +141,7 @@ def audit_exterior(image_paths: list[str]) -> dict:
         ),
     )
 
-    result = ExteriorAuditSchema.model_validate_json(response.text)
-    return result.model_dump()
+    return _vision_result(response.text, ExteriorAuditSchema)
 
 
 def audit_battery_ocr(screenshot_paths: list[str]) -> dict:
@@ -149,16 +177,19 @@ def audit_battery_ocr(screenshot_paths: list[str]) -> dict:
         ),
     )
 
-    result = BatteryAndLogSchema.model_validate_json(response.text)
-    return result.model_dump()
+    raw = json.loads(response.text)
+    if isinstance(raw, dict) and any(raw.get(k, True) is not True for k in ("is_valid_phone_image","is_valid")):
+        return {"is_valid_phone_image":False,"error_reason":raw.get("error_reason")}
+    return BatteryAndLogSchema.model_validate(raw).model_dump()
 
 
 def analyze_phone_images(exterior_paths: list[str], battery_paths: list[str]) -> dict:
     """Giữ đầy đủ 100% key từ cả audit_exterior và audit_battery_ocr."""
-    return {
-        "exterior": audit_exterior(exterior_paths),
-        "battery": audit_battery_ocr(battery_paths),
-    }
+    exterior = audit_exterior(exterior_paths)
+    if (exterior.get("is_valid_phone_image") is False or exterior.get("is_valid") is False
+            or exterior.get("error_reason") or exterior.get("confidence") == 0):
+        return {"exterior": exterior, "battery": None}
+    return {"exterior": exterior, "battery": audit_battery_ocr(battery_paths)}
 
 
 def audit_device_info(image_path: str) -> dict:
@@ -175,7 +206,7 @@ def audit_device_info(image_path: str) -> dict:
         "Cài đặt -> Giới thiệu (About).\n"
         "QUY TẮC BẮT BUỘC:\n"
         "1. Nếu ảnh KHÔNG PHẢI màn hình Cài đặt -> Giới thiệu thiết bị hoặc quá mờ/thiếu thông tin: "
-        "đặt is_valid_phone_image = false và ghi rõ lý do vào error_reason.\n"
+        "đặt is_valid_phone_image = false, ghi lý do vào error_reason, trả null cho dữ liệu thiếu. Nếu hợp lệ đặt is_valid_phone_image = true và error_reason = null.\n"
         "2. TUYỆT ĐỐI BỎ QUA tên người dùng tự đặt ở mục 'Tên thiết bị' (ví dụ: 'Tấn Nhàng', 'iPhone của Nam').\n"
         "3. Ưu tiên đọc theo thứ tự:\n"
         "   - iPhone: đọc dòng 'Tên kiểu máy' (Model Name).\n"
@@ -195,5 +226,4 @@ def audit_device_info(image_path: str) -> dict:
         ),
     )
 
-    result = DeviceInfoSchema.model_validate_json(response.text)
-    return result.model_dump()
+    return _vision_result(response.text, DeviceInfoSchema)

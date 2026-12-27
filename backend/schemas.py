@@ -32,7 +32,24 @@ class PriceDeduction(ContractModel):
     reason: StrictStr
     amount: Annotated[StrictInt, Field(lt=0)]
 
+class RetailQuote(ContractModel):
+    shop: StrictStr
+    url: StrictStr
+    at: StrictStr
+    price: Money
+
+
+class Valuation(ContractModel):
+    median_vnd: Money
+    ml_vnd: Money | None
+    ml_percent: Percent
+    note: StrictStr
+    sources: list[RetailQuote]
+
+
 class FinalAuditResponse(ContractModel):
+    circular: dict | None = None
+    valuation: Valuation | None = None
     audit_id: StrictStr
     phone_model: StrictStr
     original_market_price: Money
@@ -43,7 +60,7 @@ class FinalAuditResponse(ContractModel):
     is_genuine_parts: StrictBool
     hardware_summary: StrictStr
     system_log_note: StrictStr | None
-    co2_saved_kg: Annotated[float, Field(ge=0)]
+    co2_saved_kg: Annotated[float, Field(ge=0)] | None
     qr_code_base64: Annotated[StrictStr, Field(pattern=r"^data:image/png;base64,")]
     ai_advice: StrictStr
     # quang thêm

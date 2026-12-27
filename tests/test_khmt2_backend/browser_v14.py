@@ -11,7 +11,7 @@ with sync_playwright() as p:
                             geolocation={"latitude":10.123456,"longitude":106.234567,"accuracy":45})
     errors = []
     page.on("pageerror",lambda e: errors.append(str(e)))
-    page.goto(url)
+    page.goto(url.rstrip("/")+"/tests/test_khmt2_backend/test_hardware.html")
     def button(k):
         return page.locator(f'[data-action="{k}"]')
     def el(k):

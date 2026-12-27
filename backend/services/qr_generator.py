@@ -15,6 +15,11 @@ import qrcode
 from PIL import Image, ImageDraw, ImageFont
 
 
+def co2_label(payload):
+    value = payload.get("co2_saved_kg")
+    return "Đang cập nhật" if value is None else f"{value:g} kg"
+
+
 def build_passport_text(payload: dict[str, Any]) -> str:
     """Create a compact, human-readable payload suitable for phone camera scanners."""
     deductions = payload.get("price_deductions") or []
@@ -32,7 +37,7 @@ def build_passport_text(payload: dict[str, Any]) -> str:
         f"Parts warning (AI): {'None detected' if payload.get('is_genuine_parts') else 'Check parts'}",
         f"Hardware: {payload.get('hardware_summary', 'Not available')}",
         f"System log: {'Review needed' if payload.get('system_log_note') else 'No warning reported'}",
-        f"Potential CO2 scenario: {payload.get('co2_saved_kg', 0)} kg",
+        f"Potential CO2 scenario: {co2_label(payload)}",
         "Price deductions:",
         *(deduction_lines or ["- None"]),
         f"Advice: {payload.get('ai_advice', 'Not available')}",
@@ -47,7 +52,7 @@ def build_passport_text(payload: dict[str, Any]) -> str:
                  for line in lines]
         text = "\n".join(lines)
     if len(text.encode("utf-8")) > 2200:
-        text = "\n".join(line for line in lines if not line.startswith(("Advice:", "Hardware:")))
+        text = "\n".join(line for line in lines if not line.startswith(("Advice:",)))
     return text
 
 
@@ -123,7 +128,7 @@ def generate_passport_card(payload: dict[str, Any], output_path: str | Path) -> 
     details = [
         f"Hardware: {payload.get('hardware_summary', 'N/A')}",
         f"Parts status (AI): {'No warning detected' if payload.get('is_genuine_parts') else 'Check parts'}",
-        f"Potential CO2 scenario: {payload.get('co2_saved_kg', 0)} kg",
+        f"Potential CO2 scenario: {co2_label(payload)}",
     ]
     y = 1100
     for line in details:

@@ -35,10 +35,10 @@ with sync_playwright() as p:
         fixture = json.dumps(body, ensure_ascii=True).replace("<", "\\u003c")
         script = ("const fixtures=" + json.dumps({"/health":{"audit_mode":"mock"},"/api/v1/device-session":session,"/api/v1/audit":body}).replace("<","\\u003c")
                   + ";window.fetch=async url=>new Response(JSON.stringify(fixtures[url]));\n" + js)
-        html = html.replace('<script src="../../frontend/assets/hardware_test.js?v=160"></script>', '<script>' + script + '</script>')
+        html = html.replace('<script src="../../frontend/assets/hardware_test.js?v=330"></script>', '<script>' + script + '</script>')
         page.set_content(html, wait_until="load")
     else:
-        page.goto(URL, wait_until="networkidle")
+        page.goto(URL.rstrip("/")+"/tests/test_khmt2_backend/test_hardware.html", wait_until="networkidle")
     expect(page.locator("#model")).to_have_text("iPhone 13 128GB")
     assert page.locator("select#model").count()==0
     expect(page.locator("#submit")).to_be_disabled()

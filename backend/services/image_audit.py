@@ -1,4 +1,4 @@
-"""KHMT2 adapter. No external calls in replay mode."""
+"""KHMT2 image adapter. Replay skips Gemini and can opt into live retail quotes."""
 import json
 import os
 from pathlib import Path
@@ -8,8 +8,9 @@ from fastapi import HTTPException
 from PIL import Image
 from pydantic import ValidationError
 
+from backend.services.vision_contract import accepted
 from backend.schemas import AIExteriorResult, AIBatteryResult
-from backend.services.pricing_engine import ROOT, DEMO_CSV, load_phone_price, calculate_final_audit
+from backend.services.pricing_engine import ROOT, price_source, load_phone_price, calculate_final_audit
 
 SAMPLE = ROOT / "tests/sample_phones/phone_01"
 FIELDS = ("front", "back", "left", "right", "battery")
@@ -63,21 +64,49 @@ def analyze(paths):
         raise HTTPException(502, "AI không trả được kết quả. Kiểm tra key, model và hạn mức.") from exc
 
 
-def process_images(client, uploads, mode):
+def process_images(client, uploads, mode, measurements=None, *, details=None):
     if mode not in ("real", "replay"):
         raise HTTPException(503, "Chọn AUDIT_MODE=replay hoặc real trên server.")
     if mode == "real" and not os.getenv("GEMINI_API_KEY", "").strip():
         raise HTTPException(503, "Chưa cấu hình GEMINI_API_KEY trên server.")
-    load_phone_price(client.phone_model, DEMO_CSV)
+    path = price_source(mode)
+    from backend.services import live_pricing
+    live=live_pricing.enabled(mode)
+    if not live:
+        load_phone_price(client.phone_model, path)
     try:
         with TemporaryDirectory(prefix="retech-") as tmp:
             paths = [save_image(f, n, Path(tmp)) for f, n in zip(uploads, FIELDS)]
+            if mode=="real":
+                from backend.ai_engine import validate_image
+                for image in paths:
+                    if not validate_image(str(image))["is_valid"]:
+                        raise HTTPException(422, f"Ảnh {image.stem} chưa đạt chất lượng.")
             result = replay(paths) if mode == "replay" else analyze(paths)
-            exterior = AIExteriorResult.model_validate(result["exterior"])
-            battery = AIBatteryResult.model_validate(result["battery"])
+            raw = accepted(result)
+            external = accepted(raw["exterior"])
+            brand = external.pop("visual_brand", None)
+            if brand is not None and not isinstance(brand, str):
+                raise ValueError("Invalid visual brand")
+            if mode == "real" and external.get("confidence") == 0:
+                raise HTTPException(422, "Không xác nhận được ngoại quan máy. Vui lòng chụp lại.",
+                                    headers={"X-Audit-Rejection":"image"})
+            exterior = AIExteriorResult.model_validate(external)
+            battery = AIBatteryResult.model_validate(accepted(raw["battery"]))
+            if details is not None:
+                details["vision"] = result
+                details["vision_validity"] = {
+                    part: {k: raw[part][k] for k in ("is_valid_phone_image","is_valid","error_reason","visual_brand") if k in raw[part]}
+                    for part in ("exterior","battery")
+                }
+                details["visual_brand"] = brand
+                if mode == "real" and measurements is not None:
+                    from hashlib import sha256
+                    details["_images"] = [sha256(p.read_bytes()).hexdigest() for p in paths[:4]]
     except (ImportError, OSError) as exc:
         raise HTTPException(503, "Kiểm tra thư viện, bộ ảnh mẫu và thư mục tạm.") from exc
     except (KeyError, TypeError, ValidationError, ValueError) as exc:
         raise HTTPException(502, "Dữ liệu AI hoặc KetQua.txt không đúng cấu trúc.") from exc
     return calculate_final_audit(client.model_dump(), exterior.model_dump(), battery.model_dump(),
-                                 price_csv=DEMO_CSV, source=mode)
+                                 price_csv=path, source=mode, measurements=measurements, details=details,
+                                 live_info=live_pricing.price(client.phone_model) if live else None)
