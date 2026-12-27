@@ -22,11 +22,11 @@ from backend.services import device_session
 from backend.services.diagnostics import Measurements
 from backend.services.passports import issue, passport
 load_dotenv(ROOT / ".env")
-app = FastAPI(title="ReTech Audit | KHMT2 DEMO", version="3.3.0", description="Giá demo. JSON dùng mock. Ảnh dùng replay hoặc real theo cấu hình server.")
+app = FastAPI(title="ReTech Audit | KHMT2 DEMO", version="4.2.0", description="Giá demo. JSON dùng mock. Ảnh dùng replay hoặc real theo cấu hình server.")
 app.include_router(device_session.router)
 origins = [x.strip() for x in os.getenv("CORS_ORIGINS", "").split(",") if x.strip()]
 if origins:
-    app.add_middleware(CORSMiddleware, allow_origins=origins, allow_methods=["GET", "POST", "DELETE"], allow_headers=["Content-Type","X-Device-Session"], expose_headers=["X-Audit-Mode","X-Passport-Path"])
+    app.add_middleware(CORSMiddleware, allow_origins=origins, allow_methods=["GET", "POST", "DELETE"], allow_headers=["Content-Type","X-Device-Session"], expose_headers=["X-Audit-Mode","X-Passport-Path","X-Audit-Rejection"])
 app.mount("/frontend/assets", StaticFiles(directory=ROOT / "frontend/assets"), name="hardware-assets")
 
 @app.get("/", include_in_schema=False)
@@ -212,3 +212,9 @@ def market_history(model: str, days: int = 30):
     if model not in {r["model"] for r in m.targets()}:
         raise HTTPException(404, "Không có phiên bản này")
     return history.series(model, days)
+
+
+@app.get("/api/v1/retail-observations")
+def retail_observations():
+    from backend.services.catalog4 import catalog
+    return catalog()

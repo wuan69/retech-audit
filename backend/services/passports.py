@@ -46,7 +46,7 @@ def issue(result, response, share=False, *, commit):
     stamp=datetime.now(timezone.utc)
     commit(final,dict(token_hash=local_store.digest(token),issued_at=stamp.isoformat(),
                       expires_at=(stamp+timedelta(seconds=TTL)).isoformat()))
-    public = {k:v for k,v in result.items() if k not in ("system_log_note","qr_code_base64")}
+    public = {k:v for k,v in final.items() if k not in ("system_log_note","qr_code_base64")}
     with _lock:
         now = monotonic()
         _expire(now)
@@ -72,6 +72,15 @@ def passport(token: str):
     battery = "Chưa rõ" if r["battery_health"] is None else str(r["battery_health"]) + "%"
     parts = "Không ghi nhận cảnh báo" if r["is_genuine_parts"] else "Cần xác minh"
     defects = "".join(f"<li>{escape(x)}</li>" for x in r.get("exterior_defects",[]))
+    c=r.get("circular") or {}
+    notice=""
+    if c:
+        env=c["environment"]
+        score=c["reuse_score"]
+        notice="<aside>"+escape(c["action"])+" · "+(str(score)+"/100" if score is not None else "Chưa đủ dữ liệu")
+        if env.get("mass_g"):
+            notice+=f"<br>Khối lượng thiết bị · {int(env['mass_g'])} g"
+        notice+="<br>"+escape(" · ".join(c["flags"]))+"</aside>"
     html = f"""<!doctype html><html lang="vi"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ReTech · Hộ chiếu thiết bị xanh</title>
@@ -89,7 +98,7 @@ footer{{padding:0 24px 24px;color:#556b61;font-size:.85rem}}main{{overflow-wrap:
 <h2>Ngoại quan {r['overall_grade']} · Pin {battery}</h2>
 <ul>{defects}</ul><p>{escape(r['hardware_summary'])}</p><p>Linh kiện · {parts}</p>
 <ul><li>Giá tham chiếu<b>{vnd(r['original_market_price'])}</b></li>{rows}</ul>
-<h2>Khả năng tái sử dụng</h2><p>{escape(r['ai_advice'])}</p>
+<h2>Khả năng tái sử dụng</h2>{notice}<p>{escape(r['ai_advice'])}</p>
 <aside>CO₂e tham khảo theo kịch bản dùng lại · <b>{co2_label(r)}</b><br>Ước tính theo kịch bản, chưa đo lường thực tế.</aside>
 </section><footer>Bản thử nghiệm. Kiểm tra theo phương pháp ghi ở trên. Không chứng nhận chất lượng hoặc quyền sở hữu. Liên kết tạm thời có hiệu lực tối đa 30 phút.</footer></main></html>"""
     return HTMLResponse(html,headers=headers)

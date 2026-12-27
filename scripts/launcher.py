@@ -9,18 +9,55 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[1]
 TEST = "tests/test_khmt2_backend"
-MENU = """
-  ReTech Audit    /    KHMT2 v3.3
-  -----------------------------------------------
-   1   Kiểm định thật trên PC     2   Chạy mẫu 5 ảnh
-   3   Điện thoại qua HTTPS       4   Cập nhật giá
-   5   Bật lịch cập nhật          6   Tắt lịch
-   7   Huấn luyện ML              8   Test KHMT2
-   9   Cài hoặc đổi key Gemini   10   Xem lịch
-  11   Test giá và crawler       12   Test lưu phiếu
-  13   Cài thư viện              14   Demo mock trên PC
-   0   Thoát
-"""
+# Keep v4.2 action IDs stable. Display numbers are local to each menu.
+MENUS = {
+    "home": ("ReTech Audit  /  KHMT2 v4.3", (
+        ("Kiểm định thật trên PC", "1"),
+        ("Điện thoại qua HTTPS", "3"),
+        ("Chạy thử dữ liệu mẫu", "samples"),
+        ("Cài hoặc đổi key Gemini", "9"),
+        ("Quản trị và bảo trì", "maintenance"),
+    )),
+    "samples": ("Chạy thử trên PC  /  Không cần key Gemini", (
+        ("5 ảnh mẫu, dùng giá mẫu", "17"),
+        ("5 ảnh mẫu, tra giá qua mạng", "2"),
+        ("Demo giao diện với dữ liệu giả lập", "14"),
+    )),
+    "maintenance": ("Quản trị và bảo trì", (
+        ("Kiểm thử hệ thống", "checks"),
+        ("Cập nhật giá ngay", "4"),
+        ("Lịch cập nhật giá", "schedule"),
+        ("Mở rộng nguồn giá", "15"),
+        ("Huấn luyện ML và xem báo cáo", "7"),
+        ("ML từ dữ liệu giao dịch", "16"),
+        ("Cài lại thư viện", "13"),
+    )),
+    "checks": ("Kiểm thử hệ thống", (
+        ("Toàn bộ KHMT2 (Python và JavaScript nếu có Node.js)", "8"),
+        ("Giá và crawler", "11"),
+        ("Lưu phiếu", "12"),
+    )),
+    "schedule": ("Lịch cập nhật giá", (
+        ("Xem lịch", "10"),
+        ("Bật lịch", "5"),
+        ("Tắt lịch", "6"),
+    )),
+}
+
+
+def choose(page):
+    title, rows = MENUS[page]
+    print(f"\n  {title}\n  " + "-" * 44)
+    for number, (label, _) in enumerate(rows, 1):
+        print(f"  {number}   {label}")
+    print("  0   " + ("Thoát" if page == "home" else "Quay lại"))
+    while True:
+        value = input("Chọn mục > ").strip()
+        if value == "0":
+            return None
+        if value in map(str, range(1, len(rows) + 1)):
+            return rows[int(value) - 1][1]
+        print(f"Chọn số từ 0 đến {len(rows)}.")
 
 
 def run(*args, **env):
@@ -87,6 +124,12 @@ def dispatch(choice):
             print("Chưa cài Node.js, đã bỏ qua test JavaScript.")
     elif choice == "9":
         module("backend.setup_gemini")
+    elif choice == "15":
+        module("backend.services.catalog4")
+    elif choice == "16":
+        module("backend.services.resale")
+    elif choice == "17":
+        module("tests.test_khmt2_backend.start_demo","--mode","replay","--port","8003",LIVE_REPLAY="0")
     elif choice == "11":
         module("pytest", "-q", TEST+"/test_market24.py", TEST+"/test_market.py")
     elif choice == "12":
@@ -94,16 +137,16 @@ def dispatch(choice):
 
 
 def main():
-    while True:
+    pages = ["home"]
+    while pages:
         try:
-            print(MENU)
-            choice = input("Chọn mục > ").strip()
-            if choice == "0":
-                return
-            if choice in map(str, range(1, 15)):
-                dispatch(choice)
+            target = choose(pages[-1])
+            if target is None:
+                pages.pop()
+            elif target in MENUS:
+                pages.append(target)
             else:
-                print("Chọn số từ 0 đến 14.")
+                dispatch(target)
         except EOFError:
             return
         except KeyboardInterrupt:

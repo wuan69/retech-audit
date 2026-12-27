@@ -8,6 +8,7 @@ from fastapi import HTTPException
 from PIL import Image
 from pydantic import ValidationError
 
+from backend.services.vision_contract import accepted
 from backend.schemas import AIExteriorResult, AIBatteryResult
 from backend.services.pricing_engine import ROOT, price_source, load_phone_price, calculate_final_audit
 
@@ -82,15 +83,26 @@ def process_images(client, uploads, mode, measurements=None, *, details=None):
                     if not validate_image(str(image))["is_valid"]:
                         raise HTTPException(422, f"Ảnh {image.stem} chưa đạt chất lượng.")
             result = replay(paths) if mode == "replay" else analyze(paths)
-            def validated(data):
-                if not isinstance(data,dict) or data.get("is_valid",True) is not True:
-                    raise HTTPException(422,"Ảnh không hợp lệ hoặc không đủ thông tin. Vui lòng chụp lại.")
-                return {k:v for k,v in data.items() if k!="is_valid"}
-            result=validated(result)
-            exterior = AIExteriorResult.model_validate(validated(result["exterior"]))
-            battery = AIBatteryResult.model_validate(validated(result["battery"]))
-            if mode=="real" and exterior.confidence==0:
-                raise HTTPException(422,"Không xác nhận được ngoại quan máy. Vui lòng chụp lại.")
+            raw = accepted(result)
+            external = accepted(raw["exterior"])
+            brand = external.pop("visual_brand", None)
+            if brand is not None and not isinstance(brand, str):
+                raise ValueError("Invalid visual brand")
+            if mode == "real" and external.get("confidence") == 0:
+                raise HTTPException(422, "Không xác nhận được ngoại quan máy. Vui lòng chụp lại.",
+                                    headers={"X-Audit-Rejection":"image"})
+            exterior = AIExteriorResult.model_validate(external)
+            battery = AIBatteryResult.model_validate(accepted(raw["battery"]))
+            if details is not None:
+                details["vision"] = result
+                details["vision_validity"] = {
+                    part: {k: raw[part][k] for k in ("is_valid_phone_image","is_valid","error_reason","visual_brand") if k in raw[part]}
+                    for part in ("exterior","battery")
+                }
+                details["visual_brand"] = brand
+                if mode == "real" and measurements is not None:
+                    from hashlib import sha256
+                    details["_images"] = [sha256(p.read_bytes()).hexdigest() for p in paths[:4]]
     except (ImportError, OSError) as exc:
         raise HTTPException(503, "Kiểm tra thư viện, bộ ảnh mẫu và thư mục tạm.") from exc
     except (KeyError, TypeError, ValidationError, ValueError) as exc:

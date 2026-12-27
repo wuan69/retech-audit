@@ -23,3 +23,7 @@ certs/
 data/*.sqlite3*
 
 ml_output/
+
+private/
+data/discovery_report.json
+data/verified_extra.json

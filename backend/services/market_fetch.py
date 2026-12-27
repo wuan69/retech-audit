@@ -11,8 +11,9 @@ from urllib.robotparser import RobotFileParser
 ROOT = Path(__file__).resolve().parents[2]
 DATA = ROOT / "data"
 SHOPS = {"www.songtuanmobile.vn":"Song Tuấn Mobile","dienthoaigiakho.vn":"Điện Thoại Giá Kho","cellphones.com.vn":"CellphoneS","didongviet.vn":"Di Động Việt",
-         "www.xtmobile.vn":"XTmobile","dienthoaivui.com.vn":"Điện Thoại Vui"}
-AGENT = "ReTechAudit/2.2 (student research)"
+         "www.xtmobile.vn":"XTmobile","dienthoaivui.com.vn":"Điện Thoại Vui",
+         "clickbuy.com.vn":"Clickbuy","www.didongmy.com":"Di Động Mỹ","mobilecity.vn":"MobileCity"}
+AGENT = "ReTechAudit/4.0 (student research)"
 LIMIT = 6000000
 
 
@@ -35,7 +36,17 @@ def fetch(url):
 
 def targets():
     with (DATA/"market_sources.csv").open(encoding="utf-8-sig") as f:
-        return list(csv.DictReader(f))
+        rows=list(csv.DictReader(f))
+    extra=DATA/"verified_extra.json"
+    if extra.is_file():
+        import json
+        seen={r["url"] for r in rows}
+        for r in json.loads(extra.read_text(encoding="utf8")):
+            u=urlsplit(r["url"])
+            if u.scheme=="https" and u.netloc in SHOPS and not u.query and not u.fragment and r["url"] not in seen:
+                rows.append(dict(model=r["model"],url=r["url"]))
+                seen.add(r["url"])
+    return rows
 
 
 def collect(handle, chosen=None, *, sources=None):

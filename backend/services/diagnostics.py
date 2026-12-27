@@ -12,18 +12,22 @@ Accuracy = Annotated[float, Field(ge=0, le=50_000_000)]
 class Audio(ContractModel):
     # Fraction of microphone frames with signal, clipped sample ratio and
     # dB rise above ambient in the three played frequency bands.
+    spread_db: Annotated[list[Annotated[float,Field(ge=0,le=300)]],Field(min_length=3,max_length=3)] | None = None
+    harmonic_db: Annotated[list[Annotated[float,Field(ge=-300,le=300)]],Field(min_length=3,max_length=3)] | None = None
     active: Ratio
     clipped: Ratio
     tones: Annotated[list[Annotated[float,Field(ge=-160,le=160)]], Field(min_length=3,max_length=3)]
 
 
 class Motion(ContractModel):
+    gap_ms: int | None = Field(default=None,ge=0,le=600000)
     pitch: Angle
     roll: Angle
     samples: int = Field(ge=1,le=100000)
 
 
 class Frame(ContractModel):
+    focus_mode: Literal["continuous","single-shot","manual","none"] | None = None
     brightness: int = Field(ge=0,le=255)
     detail: int = Field(ge=0,le=1100000)
 
@@ -38,6 +42,9 @@ LABELS = {"PASS":"Đạt phép đo","FAIL":"Báo lỗi","INCONCLUSIVE":"Chưa r�
 class Measurements(ContractModel):
     phone_model: str = Field(min_length=1,max_length=120)
     touch: Annotated[list[Annotated[int, Field(ge=0,le=59)]],Field(min_length=1,max_length=60)]
+    max_contacts: int | None = Field(default=None,ge=0,le=32)
+    age_months: int | None = Field(default=None,ge=0,le=240)
+    platform_hint: Literal["iOS","Android","other"] | None = None
     colors: int = Field(ge=5,le=5)
     display: Literal["clear","issue","uncertain"]
     audio: Audio | Unavailable

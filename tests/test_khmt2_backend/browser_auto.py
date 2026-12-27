@@ -82,12 +82,26 @@ with sync_playwright() as p:
     expect(loc('[data-cam=results]')).to_contain_text('Đã lấy 3 mẫu')
     loc('[data-cam=user]').click()
     expect(loc('#btnSubmit')).to_be_enabled()
+    if page.evaluate("auditMode")=="replay":
+        # A rejected upload can be replaced without repeating seven measurements.
+        page.route("**/audit/measured*",lambda route: route.fulfill(status=422,
+             headers={"X-Audit-Rejection":"image"},json={"detail":"Ảnh bị lóa."}),times=1)
+        loc("#btnSubmit").click()
+        expect(loc("#visionError")).to_have_text("Ảnh bị lóa.")
+        loc("#f_front").set_input_files(Path("tests/sample_phones/phone_01/front.jpg"))
+        expect(loc("#btnToHardware")).to_be_enabled(timeout=20000)
+        loc("#btnToHardware").click()
+        expect(loc("#progress")).to_have_js_property("value",7)
+        expect(loc("#btnSubmit")).to_be_enabled()
     with page.expect_response('**/audit/measured*',timeout=70000) as response:
         loc('#btnSubmit').click()
     assert response.value.ok, response.value.text()[:150]
     expect(loc('#resHw')).to_contain_text('1/60' if page.evaluate('auditMode')=='mock' else '60/60')
     for k in ('Mic: Chưa rõ','Camera sau: Đạt','Camera trước: Chưa rõ','Xoay: Đạt','Định vị: Đạt'):
         expect(loc('#resHw')).to_contain_text(k)
+    expect(loc('#reusePanel')).to_be_visible()
+    assert response.value.json()["circular"]["health_score"] is None
+    assert page.evaluate('document.body.scrollWidth<=innerWidth')
     audit=response.value.json()['audit_id']
     if response.value.json().get('valuation'):
         expect(loc('#priceMethod')).to_be_visible()

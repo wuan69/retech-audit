@@ -79,23 +79,32 @@ def test_sdk_boundary(send, monkeypatch):
         generate = fake.return_value.models.generate_content
         # Mock retains its call arguments. Consume the image data like the SDK
         # and release file handles before TemporaryDirectory cleanup on Windows.
-        replies = iter((MOCK_AI_EXTERIOR_RESULT, MOCK_AI_BATTERY_RESULT))
+        replies = iter((dict(MOCK_AI_EXTERIOR_RESULT,is_valid_phone_image=True,error_reason=None), MOCK_AI_BATTERY_RESULT))
         seen = []
+        image_counts = []
+        from backend.services import image_audit
+        original_save = image_audit.save_image
+        def track_save(*args, **kwargs):
+            path = original_save(*args, **kwargs)
+            seen.append(path)
+            return path
 
         def offline_generate(*, contents, **kwargs):
             images = contents[1:]
+            image_counts.append(len(images))
             try:
                 for image in images:
-                    seen.append(Path(image.filename))
                     image.load()
+                    assert image.width > 0 and image.height > 0
             finally:
                 for image in images:
                     image.close()
             return SimpleNamespace(text=json.dumps(next(replies)))
 
         generate.side_effect = offline_generate
-        response = send()
-        assert generate.call_count == 2
+        with patch("backend.services.image_audit.save_image",side_effect=track_save):
+            response = send()
+        assert generate.call_count == 2 and image_counts == [4,1]
         assert response.status_code == 200, response.text[:400]
         assert [p.stem for p in seen] == ["front", "back", "left", "right", "battery"]
         assert not seen[0].parent.exists()

@@ -48,6 +48,7 @@ class Valuation(ContractModel):
 
 
 class FinalAuditResponse(ContractModel):
+    circular: dict | None = None
     valuation: Valuation | None = None
     audit_id: StrictStr
     phone_model: StrictStr

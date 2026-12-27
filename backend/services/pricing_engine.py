@@ -166,7 +166,7 @@ def calculate_final_audit(client_input: dict, ai_exterior: dict, ai_battery: dic
     cfg = load_pricing_rules(rules_path if rules_path is not None else RULES_PATH)
     if details is not None:
         details.update(mode=source,hardware=client.model_dump(exclude={"phone_model"}),
-            measurements=measurements.model_dump() if measurements else None,
+            measurements=measurements.model_dump(exclude_none=True) if measurements else None,
             statuses=measurements.statuses() if measurements else None,
             exterior=exterior.model_dump(),battery=battery.model_dump(),rules=cfg,
             price=row, source=("live" if live_info else "market" if path==MARKET else

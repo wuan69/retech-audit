@@ -2,6 +2,7 @@
 import os
 from datetime import datetime, timezone, timedelta
 from backend.services import local_store
+from backend.services.vision_contract import accepted
 import re
 from collections import OrderedDict
 from dataclasses import dataclass
@@ -37,6 +38,7 @@ class Session:
     mode: str
     expires: float
     created_at: datetime
+    identity: dict | None = None
 
 
 def read_identity(path: Path):
@@ -53,10 +55,7 @@ def read_identity(path: Path):
 
 
 def resolve_identity(raw):
-    if isinstance(raw,dict) and raw.get("is_valid") is False:
-        raise HTTPException(422,"Ảnh thông tin thiết bị không hợp lệ. Hãy chụp lại.")
-    if isinstance(raw,dict) and raw.get("is_valid") is True:
-        raw={k:v for k,v in raw.items() if k!="is_valid"}
+    raw = accepted(raw, "Ảnh thông tin thiết bị không hợp lệ. Hãy chụp lại.")
     try:
         info = Identity.model_validate(raw)
     except ValidationError as exc:
@@ -92,7 +91,8 @@ def begin(response: Response, info: UploadFile | None = File(None),
         if info is None:
             raise HTTPException(422,"Cần ảnh Giới thiệu để khóa đúng dòng máy và dung lượng.")
         with TemporaryDirectory(prefix="retech-info-") as tmp:
-            model = resolve_identity(read_identity(save_image(info,"info",Path(tmp))))
+            raw = read_identity(save_image(info,"info",Path(tmp)))
+            model = resolve_identity(raw)
     else:
         raise HTTPException(503,"Chế độ kiểm định không khả dụng.")
     try:
@@ -106,6 +106,10 @@ def begin(response: Response, info: UploadFile | None = File(None),
         ) from exc
     except PriceDataError as exc:
         raise HTTPException(503,"Kiểm tra bảng giá.") from exc
+    name, capacity = model.rsplit(" ", 1)
+    identity = {"device_model": name, "storage_gb": int(capacity[:-2])}
+    if mode == "real":
+        identity.update({k: raw[k] for k in ("is_valid_phone_image","is_valid","error_reason") if k in raw})
     token = token_urlsafe(32)
     with _lock:
         now = monotonic()
@@ -115,9 +119,10 @@ def begin(response: Response, info: UploadFile | None = File(None),
             _sessions.pop(previous,None)
         if len(_sessions) >= MAX_SESSIONS:
             raise HTTPException(503,"Đã đầy phiên thử nghiệm. Vui lòng thử lại sau.")
-        _sessions[token] = Session(canonical,mode,now+TTL,datetime.now(timezone.utc))
+        _sessions[token] = Session(canonical,mode,now+TTL,datetime.now(timezone.utc),identity)
     response.headers["Cache-Control"]="no-store"
     return {"session_id": token,"phone_model":canonical,"source":mode,
+            "device_model": name, "storage_gb": identity["storage_gb"],
             "expires_in":TTL}
 
 
@@ -143,6 +148,9 @@ def close(token: str = Header(alias="X-Device-Session")):
 
 
 def persist(token, result, details, passport):
+    if details.get("measurements") and details["mode"]=="real":
+        from backend.services import resale
+        details["_resale"]=resale.estimate(result,details)
     # A close/rotation cannot race the final session check and commit.
     with _lock:
         _purge(monotonic())
@@ -152,4 +160,11 @@ def persist(token, result, details, passport):
         session=dict(token_hash=local_store.digest(token),mode=s.mode,
                      created_at=s.created_at.isoformat(),
                      expires_at=(s.created_at+timedelta(seconds=TTL)).isoformat())
+        details["identity"] = s.identity
+        after=None
+        if details.get("measurements") is not None:
+            from backend.services import circular
+            after=circular.prepare(result,details,session["token_hash"])
         local_store.save_audit(result,details=details,session=session,passport=passport)
+        if after:
+            after()

@@ -1,4 +1,4 @@
-"""Start the v3.3 local audit demo. TLS files stay outside the repository."""
+"""Start the v4.2 local audit demo. TLS files stay outside the repository."""
 import argparse
 from ipaddress import IPv4Address
 import os
@@ -64,7 +64,7 @@ def main():
                 subprocess.run([mkcert(),"-cert-file",str(cert),"-key-file",str(key),
                                 *dict.fromkeys([ip,"localhost","127.0.0.1"])],check=True)
             options.update(ssl_certfile=str(cert),ssl_keyfile=str(key))
-        print(f"ReTech v3.3 / {args.mode} / {url} / Ctrl+C de dung",flush=True)
+        print(f"ReTech v4.2 / {args.mode} / {url} / Ctrl+C de dung",flush=True)
         uvicorn.run("backend.main:app",host=ip,port=args.port,access_log=False,**options)
 
 

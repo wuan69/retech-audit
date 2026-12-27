@@ -57,7 +57,16 @@
     .summary-card {grid-template-columns: minmax(75px,32%) 1fr}
     .summary-card img {max-width:100%;height:auto}
     .summary-card .s-meta:last-child {grid-column:1/-1}
-    </style>
+    #reusePanel{background:#eef8f2;padding:18px;border-radius:18px;margin:16px 0;color:#153e35}
+#reusePanel h2{font-size:1.22rem;margin:6px 0 14px}
+.reuseGrid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:12px}
+.reuseGrid div{background:white;padding:9px 4px;border-radius:10px;text-align:center;min-width:0}
+.reuseGrid strong{display:block;font-size:16px;margin:5px 0}.reuseGrid meter{width:80%}
+#reusePanel details{margin-top:14px;border-top:1px solid #c8ded3;padding-top:12px;font-size:14px;line-height:1.75}
+#reusePanel select{max-width:100%;display:block;padding:8px}#reusePanel summary{font-weight:650;cursor:pointer}
+#reusePanel details :is(a,small,output,label){display:block;margin:8px 0}
+#reusePanel a{color:#08634d}.reviewFlag{color:#854207;font-size:14px;line-height:1.6}
+</style>
 </head>
 <body>
 <main>
@@ -97,6 +106,7 @@
   <section id="viewPhotos" class="card hidden">
     <button class="nav-back" onclick="show('viewHome')">← Quay lại</button>
     <h2>Nhập 5 ảnh kiểm định</h2><p class="locked"></p>
+    <div id="visionError" class="msg err" role="alert"></div>
     <div id="photoSlots"></div>
     <button id="btnToHardware" class="btn" disabled onclick="show('viewHardware')">Tiếp tục kiểm tra phần cứng</button>
   </section>
@@ -106,6 +116,7 @@
     <button class="nav-back" onclick="show('viewPhotos')">← Quay lại</button>
     <h2>Kiểm tra phần cứng</h2>
     <p class="locked"></p>
+    <label>Tuổi máy (tháng, tùy chọn)<input id="deviceAge" type="number" min="0" max="240" step="1"></label>
     <div id="diagnostics"></div>
     <progress id="progress" max="7" value="0"></progress>
     <p id="progressText" role="status"></p>
@@ -131,7 +142,7 @@
     <div class="row"><span>Ngoại quan</span><b id="resGrade">-</b></div>
     <div class="row"><span>Pin</span><b id="resBattery">-</b></div>
     <div class="row"><span>CO₂e theo kịch bản</span><b id="resCo2">-</b></div>
-    <p id="resHw"></p>
+    <section id="reusePanel" hidden></section><p id="resHw"></p>
     <p id="resAdvice"></p>
     <details id="basis" hidden><summary>Nguồn sửa chữa và CO₂e</summary><div id="sources"></div></details>
     <div id="resDeductions"></div>
@@ -165,8 +176,9 @@
   </div>
 </main>
 
-<script src="/frontend/assets/hardware_test.js?v=330"></script>
-<script src="/frontend/assets/auto_hardware.js?v=330"></script>
+<script src="/frontend/assets/circular.js?v=410"></script>
+<script src="/frontend/assets/hardware_test.js?v=410"></script>
+<script src="/frontend/assets/auto_hardware.js?v=410"></script>
 <script>
 const byId = id => document.getElementById(id);
 const co2 = n => n == null ? "Đang cập nhật" : n + " kg";
@@ -189,8 +201,13 @@ let phoneModel = "";
 let lastResult = null;
 const show = id => {
   epoch++;
-  diagnostics?.destroy();
-  diagnostics = null;
+  if (id!=="viewPhotos" && id!=="viewHardware") {
+    diagnostics?.destroy();
+    diagnostics=null;
+    byId("visionError").textContent="";
+  } else if (id==="viewPhotos") {
+    diagnostics?.cancel();
+  }
   if (id==="viewHome" || id==="viewResult") {
     if (sessionId) fetch("/api/v1/device-session",{method:"DELETE",headers:{"X-Device-Session":sessionId}}).catch(()=>{});
     sessionId = null;
@@ -207,10 +224,11 @@ const show = id => {
   window.scrollTo(0,0);
   if (id==="viewHardware") {
     byId("submitMsg").textContent="";
+    if (diagnostics) {diagnostics.update();return;}
     diagnostics = new AutoHardware(byId("diagnostics"),(count,ready)=>{
       byId("btnSubmit").disabled=!ready;
       byId("progress").value=count;
-      byId("progressText").textContent=count+"/7 bước đã ghi nhận · Máy chủ sẽ đánh giá khi gửi.";
+      byId("progressText").textContent=count+"/7 bước đã ghi nhận";
     });
   }
 };
@@ -233,6 +251,7 @@ function buildSlots() {
 
 async function onPickImage(slot, file) {
   const msg = document.getElementById("m_" + slot);
+  byId("visionError").textContent="";
   const rev = revisions[slot] = Symbol();
   validMap[slot] = false;
   files[slot] = null;
@@ -290,6 +309,7 @@ async function startAuditFlow() {
     const data = await res.json();
     if (epoch!==current) return;
     if (!res.ok) throw new Error(data.detail || "Không tạo được phiên");
+    byId("deviceAge").value="";
     sessionId = data.session_id;
     phoneModel = data.phone_model;
 
@@ -307,6 +327,7 @@ async function submitAudit() {
   const msg = document.getElementById("submitMsg");
   const btn = document.getElementById("btnSubmit");
   msg.textContent = "";
+  if(!byId("deviceAge").reportValidity())return;
   btn.disabled = true;
   byId("viewHardware").inert = true;
   msg.textContent = livePricing ? "Đang kiểm định và tra giá mới cho "+phoneModel+"… Có thể mất khoảng một phút." : "Đang xử lý kiểm định…";
@@ -318,6 +339,11 @@ async function submitAudit() {
       method:"POST",headers:{"X-Device-Session":sessionId},body:fd
     });
     const data = await res.json();
+    if (res.status===422 && res.headers.get("X-Audit-Rejection")==="image") {
+      byId("visionError").textContent=data.detail || "Ảnh chưa đạt.";
+      show("viewPhotos");
+      return;
+    }
     if (!res.ok) throw Error(res.status===401?"Phiên đã hết hạn. Quay về trang chủ và nhận diện lại máy.":data.detail || "Không tạo được kết quả.");
     renderResult(data);
   } catch(err) {
@@ -382,6 +408,7 @@ async function showSources(r) {
   }catch{}
 }
 function renderResult(r) {
+  renderCircular(r.circular);
   lastResult = r;
   const v=r.valuation;
   byId("priceMethod").hidden=!v;
@@ -486,7 +513,7 @@ function downloadSummaryCard() {
     ctx.fillStyle = "#5a6f66";
     ctx.font = "16px system-ui, sans-serif";
     ctx.fillText("Giá tham khảo · ReTech Audit Demo", 286, 232);
-    ctx.fillText(r.hardware_summary.split(" · ")[0] + " · Xem tình trạng chi tiết bằng mã kiểm định", 286, 278, 560);
+    ctx.fillText(r.circular ? r.circular.action+" · "+(r.circular.reuse_score==null?"Chưa chấm điểm":r.circular.reuse_score+"/100") : r.hardware_summary.split(" · ")[0], 286, 278, 560);
 
     const bat = r.battery_health === null ? "Chưa rõ" : r.battery_health + "%";
     ctx.fillStyle = "#143c33";

@@ -48,3 +48,14 @@ MOCK_FINAL_API_RESPONSE = {
 }
 
 # valuation chỉ có trong luồng báo giá trực tiếp. qr_code_base64 ở trên là ảnh mẫu.
+
+# v4.1 · Giao diện nội bộ giữa Vision và backend, giữ fixture v4.0 cho replay.
+VISION_DEVICE_OK = {
+    "is_valid_phone_image": True, "error_reason": None,
+    "device_model": "iPhone 13", "storage_gb": 128,
+}
+VISION_EXTERIOR_OK = {
+    **MOCK_AI_EXTERIOR_RESULT, "is_valid_phone_image": True,
+    "error_reason": None, "visual_brand": "Apple",
+}
+VISION_REJECTED = {"is_valid_phone_image": False, "error_reason": "Ảnh bị lóa, không thấy máy."}

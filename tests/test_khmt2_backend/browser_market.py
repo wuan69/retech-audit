@@ -19,6 +19,10 @@ with sync_playwright() as p:
     page.locator("#search").fill("")
     page.locator("#ready").click()
     assert all('Chưa đủ' not in name for name in page.locator("option").all_text_contents())
+    page.locator("#observations summary").click()
+    page.locator("#observations input").fill("Pixel")
+    expect(page.locator("#observations")).to_contain_text("Google Pixel")
+    assert page.evaluate('document.body.scrollWidth<=innerWidth')
     assert not errors,errors
     print("PASS market UI")
     browser.close()

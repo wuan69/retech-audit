@@ -7,7 +7,21 @@ class AutoHardware {
     this.partial = false;
     this.jobs = new Map();
     const hw = this.hw = new ReTechHardware.HardwareTest(root, () => this.update());
+    this.maxContacts=0;
     const sections = root.querySelectorAll('.rt-step');
+    const multi=document.createElement("button");
+    multi.type="button";
+    multi.style.touchAction="none";
+    multi.style.userSelect="none";
+    multi.style.width="100%";
+    multi.style.minHeight="72px";
+    multi.textContent="Đa điểm · 0";
+    multi.addEventListener("touchstart",e=>{
+      e.preventDefault();
+      this.maxContacts=Math.min(32,Math.max(this.maxContacts,e.targetTouches.length));
+      multi.textContent="Đa điểm · "+this.maxContacts;
+    },{passive:false});
+    sections[0].append(multi);
     for (const index of [2,3]) sections[index].hidden = true;
     sections[2].insertAdjacentHTML('beforebegin', `
       <section class="rt-step"><h2>3. Loa và mic</h2>
@@ -35,7 +49,7 @@ class AutoHardware {
     const action = hw.action.bind(hw);
     hw.action = name => {
       if (name === 'reset') {
-        this.cancel();
+        this.cancel(); this.maxContacts=0; multi.textContent="Đa điểm · 0";
         this.values = {};
         for (const p of root.querySelectorAll('.rt-step > p[role=status]')) p.textContent = '';
       }
@@ -62,7 +76,9 @@ class AutoHardware {
     this.notify(count, count===7 && !this.jobs.size && !this.hw.camera.side);
   }
   report(phone_model) {
-    return {...this.values, phone_model, touch:[...this.hw.cells], colors:5};
+    const platform_hint=/android/i.test(navigator.userAgent)?"Android":/iphone|ipad/i.test(navigator.userAgent)?"iOS":"other";
+    const age=document.getElementById("deviceAge").value;
+    return {...this.values,platform_hint,max_contacts:this.maxContacts,age_months:age===""?null:Number(age),phone_model, touch:[...this.hw.cells], colors:5};
   }
   cancel() {
     for (const job of [...this.jobs.values()]) job.finish('interrupted');
@@ -121,7 +137,7 @@ class AutoHardware {
     const spectrum=new Float32Array(analyser.frequencyBinCount);
     const wave=new Float32Array(analyser.fftSize);
     let active=0, clipped=0, frames=0;
-    const frequencies=[500,1000,2000], tones=[];
+    const frequencies=[500,1000,2000], tones=[], spread_db=[], harmonic_db=[];
     const band=hz=>{
       const i=Math.round(hz*wave.length/ctx.sampleRate);
       return Math.max(-140,...spectrum.slice(i-2,i+3));
@@ -145,22 +161,25 @@ class AutoHardware {
       gain.gain.linearRampToValueAtTime(0,now+.59);
       osc.connect(gain).connect(ctx.destination);
       osc.start(); osc.stop(now+.6);
-      const levels=[];
+      const levels=[], harmonics=[];
       for(let i=0;i<11;i++){
         await waitMs(55);
         if (!job.active()) return;
         analyser.getFloatFrequencyData(spectrum);
-        levels.push(band(hz));
+        levels.push(band(hz)); harmonics.push(band(2*hz)-band(hz));
         analyser.getFloatTimeDomainData(wave);
         let power=0;
         for (const x of wave) {power+=x*x;if(Math.abs(x)>=.99) clipped++;}
         frames++;
         if(Math.sqrt(power/wave.length)>.003) active++;
       }
+      const sorted=levels.slice().sort((a,b)=>a-b);
+      spread_db.push(Math.round(sorted[8]-sorted[2]));
+      harmonic_db.push(Math.round(harmonics.sort((a,b)=>a-b)[5]));
       tones.push(Math.round(levels.sort((a,b)=>a-b)[5]-noise[k]));
     }
     if (stream.getAudioTracks()[0].readyState!=='live') return job.finish('interrupted');
-    job.finish({active:active/frames,clipped:clipped/(frames*wave.length),tones},
+    job.finish({spread_db,harmonic_db,active:active/frames,clipped:clipped/(frames*wave.length),tones},
       'Mức tăng so với nền · '+tones.join(' / ')+' dB. Mic có tín hiệu ở '+Math.round(active*100/frames)+'% số mẫu.');
   }
   async motion(job) {
@@ -170,13 +189,16 @@ class AutoHardware {
     if (!job.active()) return;
     job.show('Nghiêng máy theo hai hướng…');
     const m={pitch:0,roll:0,samples:0};
-    let first;
+    let first,previous;
     const onMove=({beta,gamma})=>{
       if (!Number.isFinite(beta)||!Number.isFinite(gamma)) return;
       first ??= [beta,gamma];
       const delta=Math.abs(beta-first[0]);
       m.pitch=Math.max(m.pitch,Math.min(delta,360-delta));
       m.roll=Math.max(m.roll,Math.abs(gamma-first[1]));
+      const tick=performance.now();
+      if(previous!==undefined)m.gap_ms=Math.max(m.gap_ms||0,Math.round(tick-previous));
+      previous=tick;
       m.samples++;
       const text='Dọc '+Math.round(m.pitch)+'° · Ngang '+Math.round(m.roll)+'°';
       job.show(text);
@@ -243,9 +265,11 @@ class AutoHardware {
           const {brightness,detail}=ReTechHardware.analyseFrame(ctx.getImageData(0,0,240,240));
           frames.push({brightness,detail});
         }
+        const mode=cam.track.getSettings?.()?.focusMode;
+        if(["continuous","single-shot","manual","none"].includes(mode))frames[0].focus_mode=mode;
         this.values[key(cam.side)]=frames;
         cam.ids[cam.side]=cam.currentId;
-        cam.stop('Độ sáng '+frames.map(f=>f.brightness).join('/')+' · Chi tiết '+frames.map(f=>f.detail).join('/'));
+        cam.stop((cam.track.getSettings?.()?.focusMode||"Không rõ chế độ nét")+" · Độ sáng "+frames.map(f=>f.brightness).join('/')+' · Chi tiết '+frames.map(f=>f.detail).join('/'));
       } catch { cam.stop('Không đọc được khung hình. Thử lại.'); }
     };
     cam.update();
