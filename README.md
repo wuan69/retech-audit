@@ -1,128 +1,174 @@
-# ReTech Audit · KHMT2 v4.3 · Menu gọn
+ReTech Audit | KHMT2 v4.3
+ReTech Audit giúp người dùng kiểm tra tình trạng điện thoại trước khi quyết định dùng tiếp, sửa chữa hay bán lại. Sau khi nhận diện máy và kiểm tra phần cứng, hệ thống ước tính giá bán lại, liệt kê từng khoản khấu trừ và tạo hộ chiếu xanh kèm mã QR.
 
-Kiểm định điện thoại, ước tính giá bán lại và tạo hộ chiếu xanh. Trên Windows, mở **RUN.cmd** để chọn tác vụ. Hướng dẫn thao tác nằm tại đây để màn hình kiểm tra chỉ hiện các nút, chỉ số và trạng thái cần thiết.
+Nếu chỉ muốn chạy thử, mở RUN.cmd, chọn 3 → 1 rồi vào ReTech Audit. Chế độ này dùng 5 ảnh có sẵn và giá mẫu, không cần key Gemini.
 
-## Bắt đầu
+Ở v4.3, nhóm gom 17 lựa chọn của v4.2 vào 5 mục chính. Phần nhận diện, kiểm tra máy, định giá và lưu phiếu vẫn giữ nguyên nên cửa sổ chạy server có thể hiện v4.2. Người dùng thao tác trên web. Menu bảo trì nằm trong RUN.cmd và chưa có phân quyền riêng.
+Chạy trên Windows
+Máy cần Python 3.13 x64 và Python Launcher. Mở PowerShell và chạy py -3.13 --version để kiểm tra. Nếu đang nâng cấp bằng gói cập nhật v4.3, chép đè 3 file trong gói vào thư mục v4.2. Nếu đã lấy bản v4.3 từ Git thì bỏ qua bước này.
+1. Mở RUN.cmd ở thư mục gốc. Lần đầu chạy cần có mạng để cài thư viện. Những lần sau chương trình dùng lại môi trường đã tạo.
+2. Nhập từng số rồi nhấn Enter. Chọn 0 để quay lại hoặc thoát nếu đang ở menu chính.
+3. Giữ cửa sổ lệnh mở trong lúc dùng web. Nhấn Ctrl+C để dừng server. Nếu cổng 8003 đang bận, kiểm tra xem lần chạy trước đã tắt chưa.
+Bạn muốn làm gì?	Chọn trong RUN.cmd
+Kiểm định trên máy tính bằng Gemini và giá thị trường	1
+Kiểm định trên điện thoại qua HTTPS	2 → 1 để chạy thật, 2 → 2 để dùng mẫu
+Thử 5 ảnh trên máy tính	3 → 1 dùng giá mẫu, 3 → 2 tra giá qua mạng
+Xem giao diện với dữ liệu giả lập	3 → 3
+Nhập hoặc đổi key Gemini	4
+Chạy test, cập nhật giá hoặc huấn luyện mô hình	5
+Thử với 5 ảnh có sẵn
+Trên trang chủ, chọn Kiểm định rồi tải 5 ảnh JPG trong tests/sample_phones/phone_01/ vào đúng ô. Có thể bỏ trống tuổi máy nếu chưa biết. Đến bước Đa điểm, đặt hai ngón tay lên màn hình cùng lúc. Khi có kết quả, thử tải thẻ PNG và tra cứu lại bằng mã RT.
 
-Bản 4.3 giữ 17 tác vụ của v4.2 và đổi cách chọn trong RUN.cmd. Phần kiểm định, Vision, giá, ML và lưu phiếu vẫn dùng mã v4.2. Cửa sổ máy chủ có thể hiện phiên bản 4.2. Menu quản trị dành cho người vận hành máy chủ, không phải cơ chế phân quyền. Người dùng mở website.
+Muốn xem các tin bán máy cũ mà nhóm đã thu thập, vào Giá máy cũ → Kho giá tham khảo. Bước này không bắt buộc khi kiểm định.
+Cài key Gemini
+Lần đầu chạy chế độ thật, chương trình sẽ hỏi key nếu máy chưa có. Để đổi key, dừng server rồi chọn 4. Dán nguyên giá trị key từ Google AI Studio, kể cả dấu chấm nếu có. Khi dán, cửa sổ lệnh sẽ không hiện ký tự.
 
-Nhập từng số rồi nhấn Enter. Chọn **0** để lùi một cấp hoặc thoát tại menu chính. Thử nhanh bằng **3 → 1**. Kiểm thử toàn bộ bằng **5 → 1 → 1**. Nếu chưa có Node.js, kết quả chỉ bao gồm Python.
+Chương trình kiểm tra quyền truy cập model trước khi lưu key vào .env. Nếu kiểm tra thất bại, file cũ vẫn được giữ nguyên. Nếu đã đổi key mà ứng dụng vẫn dùng key cũ, kiểm tra biến môi trường GEMINI_API_KEY trên Windows. Key có quyền đọc thông tin model vẫn có thể hết hạn mức phân tích ảnh.
+Kiểm định trên điện thoại
+Kết nối với máy tính
+Cho hai thiết bị kết nối cùng một mạng Wi-Fi riêng mà bạn tin cậy. Chạy ipconfig trên máy tính và tìm dòng IPv4 Address ở phần Wi-Fi.
 
-## Tích hợp Vision 4.1
+Để dùng camera và mic qua HTTPS, máy tính cần có mkcert và điện thoại cần tin cậy chứng chỉ gốc của máy tính đó. Nếu đã thiết lập trên cùng máy từ bản trước, bạn có thể dùng lại.
 
-Bản này giữ luồng định giá và chẩn đoán của v4.0, tích hợp phần đọc thông tin máy, ngoại quan và pin từ vision_auditor.py trong secondary do Quang cung cấp. Chỉ tích hợp phần nguồn đang chạy. File vision_test.py trong secondary gồm các dòng chú thích, không có chức năng thực thi.
+Để cài lần đầu, chạy lệnh sau trong PowerShell.
+winget install FiloSottile.mkcert
+Sau đó mở lại PowerShell và chạy hai lệnh sau.
+mkcert -install
+mkcert -CAROOT
+Trong thư mục vừa hiện ra, chỉ chuyển rootCA.pem sang điện thoại thử nghiệm của bạn. Không chia sẻ rootCA-key.pem. Trên iPhone, cài hồ sơ rồi vào Cài đặt chung → Giới thiệu → Cài đặt tin cậy chứng nhận để bật tin cậy cho chứng chỉ vừa cài. Gỡ chứng chỉ khi thử nghiệm xong.
 
-- **Kiểm tra thật** — Dùng mục 4 để nhập key nếu chưa có. Chọn mục 1 trên PC hoặc mục 2 rồi 1 trên điện thoại. Ảnh Giới thiệu phải thể hiện model và tổng dung lượng. Với iPhone 14 Pro 128GB, kiểm tra dòng đã khóa trước khi chọn tiếp 5 ảnh. Model được khóa theo phiên. Giá live vẫn cần ít nhất hai cửa hàng đủ điều kiện.
-- **Thử từ chối** — Thử một ảnh không phải trang Giới thiệu. Nếu Vision trả cờ từ chối, server trả 422 cùng lý do, không tạo phiên. Thử đổi một ảnh vỏ thành ảnh đồ vật. Khi Vision từ chối bộ ảnh, server không gọi tiếp OCR pin, không tính giá, lưu phiếu hoặc cấp QR. Giao diện trở lại bước ảnh, giữ các phép đo trong cùng phiên còn hiệu lực. Kiểm tra độ nét tại ô tải ảnh là bước riêng trước Vision. Nhận diện sai vẫn có thể xảy ra.
-- **Dữ liệu chung** — POST /api/v1/device-session giữ phone_model và thêm device_model, storage_gb. Backend chấp nhận is_valid_phone_image, error_reason của Quang và is_valid của bản cũ. Gemini phải trả cờ hợp lệ dạng boolean. Hai cờ mâu thuẫn hoặc sai kiểu sẽ dừng ở lỗi 502. Ảnh bị từ chối rõ ràng trả 422. Dữ liệu mẫu v4.0 không có cờ vẫn dùng được ở tầng replay. visual_brand tiếp tục là tùy chọn. Không đọc được pin trả null. Chi tiết identity và vision của phiếu thành công nằm trong khmt2_snapshots, tách khỏi dữ liệu tra cứu công khai. Không đổi DDL PostgreSQL.
-- **Kiểm thử không gửi ảnh ra ngoài** — Mục 5 → 1 → 1 có test_vision41.py và test_vision_provider41.py mô phỏng Gemini, bao gồm ca iPhone 14 Pro đi qua giá thị trường và ML với dữ liệu giả lập. Mục 3 → 1 dùng ảnh mẫu và giá demo. Hai mục này không xác nhận hạn mức Gemini hay trạng thái cửa hàng.
-- **Khi hợp nhất** — Chú ý backend/ai_engine/vision_auditor.py đã ghép hai phiên bản. Giữ logic từ chối trước khi yêu cầu các trường bị thiếu, visual_brand, cờ is_valid_phone_image và lý do error_reason. Không chép đè toàn bộ từ secondary vì luồng đo, lưu và báo giá ở hai bản khác nhau.
+Mở RUN.cmd, chọn 2, chọn chế độ rồi nhập IPv4 của máy tính. Trên điện thoại, mở đúng đường dẫn HTTPS mà chương trình hiển thị. Nếu thanh địa chỉ Safari che vùng kiểm tra cảm ứng, thêm trang vào Màn hình chính rồi mở lại từ biểu tượng vừa tạo.
+Các bước kiểm tra
+1. Nhận diện máy. Ở chế độ thật, tải ảnh trang Giới thiệu có tên máy và tổng dung lượng. Che IMEI, số sê-ri và thông tin cá nhân trước khi gửi. Kiểm tra lại kết quả, chẳng hạn iPhone 14 Pro 128GB. Hệ thống sẽ khóa model và dung lượng trong suốt phiên. Việc đọc ảnh chưa xác minh được ảnh có thuộc chính thiết bị đang mở web hay không.
+2. Ngoại quan và pin. Chọn ảnh mặt trước, mặt sau, hai cạnh và ảnh pin kèm Analytics. Ở chế độ thật, hệ thống gửi ảnh đến Gemini. Chỉ dùng ảnh bạn có quyền chia sẻ.
+3. Cảm ứng và màn hình. Vuốt qua đủ 60 ô. Nên chọn hướng màn hình và chế độ toàn màn hình trước khi vuốt vì thay đổi giữa chừng có thể làm lưới trở về ban đầu. Chạm để chuyển qua 5 màu và quan sát điểm chết. Muốn thoát sớm, giữ yên một giây rồi thả.
+4. Loa, mic và cảm biến. Ngắt tai nghe, chỉnh âm lượng vừa phải, cấp quyền mic và giữ máy yên trong lúc đo ba âm. Sau đó nghiêng máy theo hai trục khoảng 20°, cấp quyền vị trí và đợi đủ hai mẫu.
+5. Camera. Lần lượt mở camera sau và trước. Hướng máy vào vật có nhiều chi tiết, đủ sáng và đo ba khung hình với mỗi camera. Nếu thiếu quyền truy cập hoặc tín hiệu yếu, hãy kiểm tra lại trước khi kết luận phần cứng bị lỗi.
+6. Xem kết quả. Tải thẻ PNG hoặc dùng mã RT để tra cứu. Ai có mã hoặc QR đều có thể xem kết quả. Liên kết QR có hiệu lực tối đa 30 phút khi server còn hoạt động và truy cập được. Nếu khởi động lại server, bạn có thể phải cấp lại QR.
+Giá trên phiếu được tính thế nào?
+Khi kiểm định thật hoặc chạy mẫu có tra giá qua mạng, mỗi lần gửi hợp lệ, backend sẽ tìm giá bán lẻ máy cũ đúng model và dung lượng. Ví dụ, giá của iPhone 14 Pro 128 GB và 256 GB được tra riêng. Trang bán hàng có thể trả dữ liệu lưu tạm nên giá lấy được có thể chậm hơn giá tại cửa hàng.
 
-## Test nhanh bản 4.3
+Sau khi lọc, hệ thống cần ít nhất hai nguồn từ các tên miền độc lập. Độ chênh giá tối đa là 30% giá trung vị. Nếu thiếu nguồn hoặc bước tra giá kéo dài quá 45 giây, hệ thống có thể dừng định giá.
 
-Sau khi cài thư viện, chọn **3 → 1** trên PC, mở http://127.0.0.1:8003/ và chọn Kiểm định. Dùng đúng 5 tệp JPG tương ứng trong `tests/sample_phones/phone_01`. Nhập tuổi máy nếu biết. Khi chuyển sang phần cứng, thử đặt hai ngón tay cùng lúc lên ô Đa điểm. Kiểm tra kết quả, tải ảnh thẻ và tra cứu lại mã RT. Trên điện thoại thật dùng mục **2** ở chế độ thật. Xem kho tin bằng nút Giá máy cũ rồi mở Kho giá tham khảo.
+Khi đủ dữ liệu, nhóm đang thử công thức sau.
 
-## Chạy lần đầu
+Giá tham chiếu = 80% × giá trung vị vừa thu thập + 20% × giá dự đoán từ mô hình.
 
-1. Mở thư mục dự án có RUN.cmd. Nếu dùng gói cập nhật v4.3, giải nén đè ba tệp vào thư mục dự án v4.2 trước khi chạy. Cần Python 3.13 x64 và Python Launcher. Kiểm tra bằng `py -3.13 --version`.
-2. Mở **RUN.cmd**. Chọn **3 → 1** để thử 5 ảnh, **1** để chạy thật hoặc **2** để dùng điện thoại. Lần đầu cần mạng để tạo môi trường và cài thư viện. Các lần sau sẽ dùng lại môi trường.
-3. Trên PC, mở [ReTech](http://127.0.0.1:8003/). Giữ cửa sổ lệnh mở. Dùng Ctrl+C để dừng server. Nếu cổng 8003 đang bận, dừng server cũ trước.
-4. Chế độ thật tự hỏi key khi chưa có. Để đổi key, dừng server rồi chọn **4**. Chỉ dán giá trị khóa Google AI Studio, kể cả khóa dài có dấu chấm. Ký tự sẽ ẩn. Chương trình xác nhận quyền đọc model trước khi lưu vào `.env`. Nếu xác nhận thất bại, file cũ được giữ nguyên. Biến GEMINI_API_KEY của Windows có thể ưu tiên hơn file. Việc đọc được model chưa bảo đảm còn hạn mức phân tích ảnh.
+Nếu mô hình gặp lỗi, thiếu nguồn đã dùng khi huấn luyện hoặc dự đoán lệch quá 20% so với trung vị, hệ thống dùng giá trung vị. Sau đó, hệ thống trừ các khoản theo tình trạng máy một lần để đưa ra giá đề xuất. Giá này chỉ để tham khảo. Nếu thiếu dữ liệu CO₂, giao diện hiển thị Đang cập nhật.
 
-## Chuyển từ v4.0, v3.3 hoặc v3.2
+Lịch thu thập giá giúp nhóm tích lũy dữ liệu theo thời gian. Bạn không cần huấn luyện lại mô hình trước mỗi lần kiểm định.
+Dữ liệu tham khảo và nguồn giá
+File data/retail_20261224.csv lưu 274 tin bán máy cũ ngày 24/12/2026, gồm 201 tổ hợp model và dung lượng của 8 hãng. Trong đó có 50 tin hết hàng và 4 tin có thông tin giá mâu thuẫn. Trang /market cho phép lọc theo cửa hàng, tên máy và tình trạng, đồng thời xem nguồn và lịch sử giá. Các tin trong file này không được dùng trực tiếp để báo giá hoặc làm dữ liệu giao dịch đã chốt.
 
-Nếu đang dùng 4.0, sao lưu cả private/sales.csv và data/verified_extra.json nếu có. Chuyển hai file này riêng trên máy của bạn sau khi giải nén. Không đẩy lên Git.
+Danh sách ban đầu có 76 đường dẫn cho 25 phiên bản máy. Để tìm thêm nguồn, chọn 5 → 4. Trình thu thập chỉ duyệt các tên miền được phép, tuân theo robots.txt, bỏ qua đường dẫn có tham số và kiểm tra lại từng trang sản phẩm cùng miền. Chỉ những tin còn hàng, có giá niêm yết và khớp phiên bản lẫn tình trạng máy mới được thêm vào danh sách.
 
-Dừng máy chủ, lịch cập nhật và tiến trình cào giá trước khi sao lưu. Giữ nguyên thư mục cũ cho đến khi kiểm tra xong.
+Xem kết quả ở data/discovery_report.json và data/verified_extra.json. Nếu không tìm được nguồn phù hợp, danh sách giữ nguyên. Chọn 5 → 2 để cập nhật bảng giá. Tỷ lệ đọc được trong báo cáo chỉ phản ánh lần thu thập đó. Số máy có thể định giá sẽ thay đổi tùy nguồn truy cập được.
+Quản trị và bảo trì
+Chọn 5 ở menu chính. Bảng dưới đây ghi cả đường dẫn từ menu chính để tiện tra khi chạy lại.
+Chức năng	Chọn lần lượt
+Chạy toàn bộ test KHMT2	5 → 1 → 1
+Kiểm tra giá và trình thu thập dữ liệu	5 → 1 → 2
+Kiểm tra lưu phiếu	5 → 1 → 3
+Cập nhật giá ngay	5 → 2
+Xem, bật hoặc tắt lịch cập nhật trên Windows	5 → 3 → 1, 2 hoặc 3 tương ứng
+Tìm và kiểm tra nguồn giá mới	5 → 4
+Huấn luyện mô hình và mở ml_output/report.html	5 → 5
+Tạo file mẫu hoặc đánh giá mô hình từ giao dịch đã chốt	5 → 6
+Cài lại thư viện	5 → 7
+Khi bật lịch, Windows kiểm tra lúc 8 giờ sáng và khi đăng nhập. Tác vụ chỉ cập nhật giá khi đến hạn.
+Chuyển dữ liệu từ bản cũ
+Nếu chuyển từ v3.2, v3.3 hoặc v4.0 sang thư mục mới, hãy dừng server, lịch cập nhật và tiến trình thu thập giá trước khi sao lưu. Giữ thư mục cũ đến khi kiểm tra xong. Nếu bản mới đã có dữ liệu, tránh chép đè.
+- Cấu hình — Có thể dùng lại .env trên máy của bạn. Kiểm tra hai biến DSN nếu đã kết nối cơ sở dữ liệu. Để chương trình tự tạo lại .venv.
+- Lịch sử giá — Chép cùng nhau data/market_history.sqlite3, các file SQLite đi kèm, data/market.json và data/market_review.csv nếu có.
+- Phiếu kiểm định — Sao lưu cả thư mục backend/data/audits/.
+- Dữ liệu từ v4.0 — Giữ riêng private/sales.csv và data/verified_extra.json nếu có. Không đưa hai file này lên Git.
+- Lịch Windows — Các bản dùng chung tên ReTech-KHMT2-Market-24. Xem lịch bằng 5 → 3 → 1, gỡ lịch trỏ đến thư mục cũ bằng 5 → 3 → 3 rồi bật lại ở thư mục mới bằng 5 → 3 → 2.
+Ghi chú cho nhóm phát triển
+Vision và phiên kiểm định
+Từ v4.1, KHMT2 dùng phần nhận diện máy, ngoại quan và pin của Quang trong backend/ai_engine/vision_auditor.py trên nhánh secondary. Phần chẩn đoán và định giá kế thừa từ v4.0. File vision_test.py ở bản tích hợp chỉ chứa chú thích.
 
-- Có thể chép riêng `.env` từ máy của bạn để dùng lại key. Kiểm tra hai biến DSN nếu đã kết nối cơ sở dữ liệu. Không sao chép `.venv`.
-- Để giữ lịch sử giá, chép cả bộ `data/market_history.sqlite3`, `data/market.json` và `data/market_review.csv` từ bản cũ khi có. Giữ kèm các file SQLite phụ nếu có. Để giữ phiếu cũ, chép cả `backend/data/audits/`. Đừng ghi đè nếu bản mới đã phát sinh dữ liệu.
-- Lịch Windows dùng chung tên ReTech-KHMT2-Market-24. Xem bằng **5 → 3 → 1**, gỡ lịch cũ bằng **5 → 3 → 3**, rồi bật lại bằng **5 → 3 → 2** ở thư mục mới.
+Giao diện kiểm tra độ nét trước khi gửi ảnh đến Vision. Nếu Vision từ chối ảnh Giới thiệu, backend trả HTTP 422 kèm lý do và không tạo phiên. Nếu ảnh ngoại quan bị từ chối, backend dừng trước bước đọc pin, định giá, lưu phiếu và cấp QR. Người dùng có thể thay ảnh mà vẫn giữ các kết quả đo nếu phiên còn hiệu lực.
 
-## Menu RUN.cmd
+Khi test, thử gửi ảnh khác thay cho trang Giới thiệu hoặc thay một ảnh ngoại quan bằng ảnh đồ vật. Kiểm tra cả lý do từ chối lẫn dữ liệu giữ lại sau khi đổi ảnh. Vision vẫn có thể nhận diện sai.
 
-| Chọn lần lượt | Tác vụ | Mục cũ v4.2 |
-|---|---|---|
-| 1 | PC, Gemini thật và giá thị trường | 1 |
-| 2 | Điện thoại HTTPS, chọn 1 thật hoặc 2 mẫu | 3 |
-| 3 → 1 | PC, 5 ảnh mẫu và giá mẫu | 17 |
-| 3 → 2 | PC, 5 ảnh mẫu và giá qua mạng | 2 |
-| 3 → 3 | Demo giao diện với dữ liệu giả lập | 14 |
-| 4 | Cài hoặc đổi key Gemini | 9 |
-| 5 → 1 → 1 | Kiểm thử KHMT2, gồm JavaScript khi có Node.js | 8 |
-| 5 → 1 → 2 | Test giá và crawler | 11 |
-| 5 → 1 → 3 | Test lưu phiếu | 12 |
-| 5 → 2 | Cập nhật giá ngay | 4 |
-| 5 → 3 → 1 | Xem lịch Windows | 10 |
-| 5 → 3 → 2 | Bật lịch kiểm tra lúc 08 giờ và khi đăng nhập | 5 |
-| 5 → 3 → 3 | Tắt lịch | 6 |
-| 5 → 4 | Tìm và kiểm tra URL sản phẩm mới | 15 |
-| 5 → 5 | Huấn luyện ML và mở báo cáo ml_output/report.html | 7 |
-| 5 → 6 | Tạo mẫu CSV hoặc đánh giá ML giao dịch | 16 |
-| 5 → 7 | Cài lại thư viện | 13 |
+Khi merge, cần đối chiếu thay đổi với Quang trước khi thay cả file vision_auditor.py. Hai nhánh từng xử lý khác nhau ở bước đo, lưu phiếu và báo giá. Giữ thứ tự kiểm tra ảnh bị từ chối trước khi kiểm tra các trường còn thiếu.
+API và dữ liệu dùng chung
+Xem tài liệu ở /docs, kiểm tra trạng thái server ở /health. Khi thay đổi tên hoặc kiểu dữ liệu, trao đổi với Quang về đầu ra AI và với Nhàng về giao diện, cách lưu vào PostgreSQL.
+API	Dữ liệu cần lưu ý
+POST /api/v1/device-session	Giữ phone_model, tách thêm device_model và storage_gb.
+/api/v1/audit/measured	Nhận kết quả đo. Trường circular trong phản hồi gồm điểm, hướng xử lý, cảnh báo, chỉ số đo, chi phí, tác động môi trường và giá đối chiếu.
+/api/v1/audits/{audit_id}	Tra cứu phiếu theo mã kiểm định.
+GET /api/v1/retail-observations	Lấy dữ liệu cho kho giá tham khảo.
+Dữ liệu đo có thể có thêm max_contacts, age_months, platform_hint, audio.spread_db, audio.harmonic_db, motion.gap_ms và focus_mode trên từng khung hình.
 
-## Kiểm tra trên điện thoại
+Backend đọc is_valid_phone_image và error_reason từ Vision, đồng thời hỗ trợ is_valid của bản cũ. Gemini phải trả giá trị đúng hoặc sai ở dạng boolean. Nếu hai cờ mâu thuẫn hoặc sai kiểu, backend trả HTTP 502. Chế độ chạy lại dữ liệu mẫu vẫn đọc được mẫu v4.0 thiếu cờ. Trường visual_brand là tùy chọn. Nếu không đọc được pin, giá trị trả về là null.
+Lưu phiếu và kết nối PostgreSQL
+Mặc định, ứng dụng dùng SQLite ở backend/data/audits/audit_store.sqlite3. Backend lưu phiếu, phiên, kết quả AI, dữ liệu phần cứng, thông tin định giá và các khoản khấu trừ trong cùng một transaction. Chi tiết identity, vision và dữ liệu bổ sung nằm trong khmt2_snapshots, tách khỏi phần tra cứu công khai. Phiếu có thể chứa dữ liệu nhạy cảm. Dùng một worker để quản lý phiên và QR tạm.
 
-Máy tính và điện thoại cùng Wi-Fi riêng. Dùng `ipconfig` để lấy IPv4 Wi-Fi của máy tính. Chọn **2**, chọn chế độ, nhập IP và mở đúng địa chỉ HTTPS in trên màn hình. Ví dụ `https://192.168.1.142:8003/` chỉ áp dụng khi IP vẫn đúng. Chỉ cho phép kết nối trên mạng riêng tin cậy.
+Để thử PostgreSQL, đặt RETECH_AUDIT_DSN trong .env trỏ đến database thử riêng rồi chạy lệnh dưới đây một lần.
+.\.venv\Scripts\python.exe -m backend.init_stage
+Schema khmt2_stage dùng cho thử nghiệm. Nhóm vẫn cần đối chiếu với thiết kế của Nhàng trước khi cập nhật DDL chính thức. Biến RETECH_PRICE_DSN dành riêng cho bảng giá, nên dùng tài khoản chỉ có quyền đọc public.phone_models và public.phone_prices.
 
-Máy tính cần mkcert và điện thoại cần tin cậy CA thử nghiệm của chính máy tính đó. Nếu đã thiết lập ở v3.2, dùng lại CA. Nếu chưa, cài bằng `winget install FiloSottile.mkcert`, mở lại PowerShell, chạy `mkcert -install` rồi `mkcert -CAROOT`. Chỉ chuyển **rootCA.pem** sang thiết bị thử nghiệm của bạn. Trên iOS, cài hồ sơ và bật tin cậy chứng nhận gốc trong Cài đặt chung → Giới thiệu. Gỡ CA khi kết thúc thử nghiệm. Không chia sẻ rootCA-key.pem. Trên iPhone có thể thêm trang vào Màn hình chính để giảm phần bị thanh Safari che.
+Khi chạy thật từ menu, ứng dụng lấy giá thị trường và dùng bảng chuẩn để tra chi phí cùng hệ số CO₂. Để thử định giá trực tiếp từ bảng chuẩn, đặt AUDIT_MODE=real và PRICE_SOURCE=catalog rồi chạy lệnh dưới đây.
+.\.venv\Scripts\python.exe -m uvicorn backend.main:app --port 8003
+Đọc kết quả kiểm tra phần cứng
+Tùy thiết bị, trình duyệt có thể ghi nhận số điểm chạm cùng lúc, độ dao động âm lượng, mức hài bậc hai so với âm chính, khoảng thời gian dài nhất giữa hai lần cảm biến báo độ nghiêng, chế độ lấy nét và độ thay đổi chi tiết giữa ba khung hình.
 
-1. Chọn Kiểm định. Ở chế độ thật, gửi ảnh Giới thiệu thấy tên máy và tổng dung lượng. Che IMEI, số sê-ri và thông tin cá nhân. Model được khóa theo phiên. OCR chưa chứng minh ảnh thuộc đúng máy đang mở web.
-2. Chọn 5 ảnh mặt trước, mặt sau, hai cạnh và pin kèm Analytics. Ảnh thật sẽ được gửi đến Gemini. Chỉ dùng ảnh được phép xử lý.
-3. Vuốt đủ 60 ô. Đổi hướng hoặc chuyển toàn màn hình có thể đặt lại lưới. Chạm để đổi 5 màu và tự xác nhận điểm chết. Giữ yên một giây rồi thả để thoát sớm.
-4. Ngắt tai nghe, để âm lượng vừa phải, cấp quyền mic và giữ yên khi đo ba âm. Nghiêng máy theo hai trục khoảng 20°, cấp quyền vị trí và đợi hai mẫu.
-5. Mở lần lượt camera sau và trước, hướng vào vật có chi tiết đủ sáng rồi đo ba khung hình mỗi mặt. Dữ liệu đo hỗ trợ sàng lọc. Thiếu quyền hay tín hiệu yếu chưa đủ để kết luận linh kiện hỏng.
-6. Tạo kết quả, tải thẻ PNG hoặc tra cứu bằng mã RT. Người có mã hoặc QR có thể xem kết quả. QR liên kết có hiệu lực tối đa 30 phút khi server còn chạy và truy cập được. Có thể cần cấp lại sau khi khởi động lại.
+Một số kết quả cần kiểm tra thêm trước khi ghi nhận lỗi phần cứng.
+- Âm thanh thu được phụ thuộc vào cả loa, mic và phòng thử. Chỉ số hài chưa được hiệu chuẩn để đo độ méo hài tổng (THD).
+- Chế độ lấy nét và độ chi tiết của ảnh chưa đủ để xác nhận camera tự lấy nét tốt.
+- Người dùng vẫn phải quan sát màn hình để xác nhận điểm chết.
+Ứng dụng đối chiếu nền tảng trình duyệt và thương hiệu trên vỏ với model đọc từ ảnh Giới thiệu. Trên máy tính, trình duyệt có thể không cung cấp đủ thông tin nền tảng.
 
-## Giá và dữ liệu
+Ở chế độ thật, backend tạo mã băm cho bốn ảnh ngoại quan để nhận biết file đã dùng. Mỗi worker lưu tối đa 4.096 mã trong bộ nhớ, tối đa 24 giờ kể từ lần ghi đầu tiên. Tắt server sẽ xóa các mã này. Ảnh đã chỉnh sửa có thể lọt qua bước kiểm tra. Khi có cảnh báo, cần đối chiếu lại ảnh. Hệ thống không tự kết luận gian lận hay trừ giá vì cảnh báo này.
+Điểm đánh giá và khả năng tái sử dụng
+KHMT2 đang thử các quy tắc dưới đây. Nhóm chưa hiệu chuẩn điểm bằng kết quả kiểm tra của kỹ thuật viên.
+Chỉ số	Cách tính
+Sức khỏe thiết bị	Bắt đầu từ 100 điểm. Trừ lần lượt 0, 8 hoặc 22 điểm cho hạng A, B hoặc C. Mỗi điểm phần trăm pin hụt so với 100% trừ 0,4 điểm. Trừ 20 điểm nếu màn hình báo lỗi và 10 điểm nếu có cảnh báo linh kiện.
+Khả năng tái sử dụng	70% điểm sức khỏe và 30% tỷ lệ phần trăm giữa giá đề xuất và giá tham chiếu.
+Độ tin cậy	Lấy độ tin cậy của kết quả ngoại quan nhân 100, trừ 15 điểm cho mỗi cảnh báo. Điểm thấp nhất là 0.
+Nếu thiếu thông tin pin hoặc phép đo chưa cho kết luận, ứng dụng để trống điểm sức khỏe và khả năng tái sử dụng. Khi đó nên kiểm tra thêm trước khi chọn dùng tiếp, bán lại, sửa chữa, thu hồi linh kiện hay tái chế. Việc thử các phương án trên trình duyệt không thay đổi phiếu đã lưu. Một điểm số riêng lẻ chưa đủ để quyết định loại bỏ thiết bị.
 
-Khi kiểm định thật hoặc replay có tra giá trong menu, backend tìm giá bán lẻ máy cũ theo đúng model và dung lượng. Mỗi lần gửi hợp lệ đều yêu cầu giá mới. Cửa hàng có thể dùng bộ nhớ đệm. Cần ít nhất hai tên miền độc lập sau lọc, độ chênh tối đa 30% trung vị. Nếu thiếu nguồn hoặc quá 45 giây ở bước tra giá, hệ thống có thể dừng định giá. Trang /market dùng để xem nguồn và lịch sử.
+Nhóm lấy khối lượng máy từ thông số Apple cho iPhone 11 Pro, iPhone 13 và iPhone 14 Pro. Nếu tiếp tục sử dụng máy, lượng rác thải được trì hoãn tính bằng toàn bộ khối lượng thiết bị.
 
-Khi đủ dữ liệu, giá tham chiếu thử nghiệm gồm 80% trung vị mới và 20% dự đoán ML. Nếu mô hình lỗi, thiếu nguồn đã học hoặc dự đoán lệch quá 20%, hệ thống dùng trung vị mới. Sau đó áp dụng khấu trừ một lần. Giá là ước tính. CO₂ thiếu dữ liệu hiển thị “Đang cập nhật”. Lịch cào tích lũy dữ liệu riêng. Không cần chạy mục 5 → 5 trước mỗi lần kiểm định.
+Khi data/khmt2_evidence.json có hệ số phát thải sản xuất đúng phiên bản máy, người dùng có thể nhập mức phát thải dự kiến của việc sửa chữa để so sánh. Trình duyệt tính phần chênh lệch tại chỗ. Ước tính này chưa tính vận chuyển và quá trình sử dụng, không dùng để cấp tín chỉ carbon.
+Thử mô hình với giao dịch đã chốt
+Giá cửa hàng niêm yết có thể khác giá người mua thực trả. Để so sánh hai mức giá, nhóm dùng riêng file private/sales.csv. Chọn 5 → 6 để tạo file mẫu. Chỉ nhập giao dịch đã chốt mà nhóm có quyền sử dụng và loại bỏ thông tin nhận dạng cá nhân.
 
-## Dành cho nhóm phát triển
+Giữ nguyên dòng tiêu đề, mỗi giao dịch một dòng. Lưu file ở dạng UTF-8, phân cách bằng dấu phẩy và ghi giá theo số đồng nguyên.
+Cột	Cách nhập
+sale_id, sold_on	Mã ẩn danh duy nhất cho từng giao dịch và ngày bán theo dạng YYYY-MM-DD
+phone_model, grade	Tên máy kèm dung lượng và hạng A, B hoặc C
+battery_health	Tình trạng pin từ 0 đến 100
+genuine, display_issue	Linh kiện chính hãng và lỗi màn hình. Với từng cột, ghi 1 nếu có, 0 nếu không
+age_months	Tuổi máy từ 0 đến 240 tháng
+market_vnd, sold_vnd	Giá tham chiếu tại thời điểm bán và giá bán thực tế trên cùng kênh
+Sau khi thêm dữ liệu, chọn lại 5 → 6. Mỗi phiên bản máy cần ít nhất 60 giao dịch, phát sinh vào ít nhất 10 ngày khác nhau và trải dài tối thiểu 30 ngày. Dữ liệu được chia theo thời gian với tỷ lệ gần 80/20, tối thiểu 40 dòng để huấn luyện và 10 dòng để đánh giá.
 
-- Dùng `requirements-khmt2.txt` cho bản độc lập. File này đã gọi `requirements-ml.txt`. Giữ `requirements.txt` của nhóm. API có tại `/docs`, tình trạng server tại `/health`. Luồng chính dùng `/api/v1/device-session`, `/api/v1/audit/measured` và `/api/v1/audits/{audit_id}`.
-- Mặc định lưu SQLite trong `backend/data/audits/audit_store.sqlite3`. Một transaction giữ phiếu, phiên, chi tiết AI, phần cứng, định giá và khấu trừ. Phiếu có thể chứa dữ liệu nhạy cảm. Dùng một worker cho phiên và QR tạm.
-- PostgreSQL tùy chọn chỉ dùng database thử riêng. Đặt RETECH_AUDIT_DSN trong `.env` rồi chạy một lần `.\.venv\Scripts\python.exe -m backend.init_stage`. Schema khmt2_stage phục vụ thử nghiệm, cần đối chiếu DDL chính thức với nhóm. RETECH_PRICE_DSN độc lập, nên dùng quyền đọc public.phone_models và public.phone_prices. Menu thật dùng giá thị trường, còn bảng chuẩn cung cấp chi phí và CO₂. Để dùng giá catalog trực tiếp, đặt AUDIT_MODE=real và PRICE_SOURCE=catalog rồi chạy `.\.venv\Scripts\python.exe -m uvicorn backend.main:app --port 8003`.
-- Có thể chạy toàn bộ test Python bằng `.\.venv\Scripts\python.exe -m pytest -q`. Test trình duyệt trong `tests/test_khmt2_backend/browser_*.py` cần Playwright, Chromium và server đúng chế độ. Để replay không gọi cửa hàng, bỏ biến LIVE_REPLAY và chạy `.\.venv\Scripts\python.exe -m tests.test_khmt2_backend.start_demo --mode replay --market --port 8003`.
-- Docker demo dùng `docker build -t retech-khmt2 .` rồi `docker run --rm -p 127.0.0.1:8000:8000 retech-khmt2`. Dữ liệu trong container sẽ mất khi xóa nếu chưa gắn volume.
-- Giữ các script Git của nhóm trong scripts. Đọc trước khi chạy vì 1.ps1 có thể gộp main và 3.ps1 có thể đẩy commit. RUN.cmd không thao tác Git. Trước khi đẩy lên `feat/khmt2-audit-engine`, kiểm tra `git status` và `git diff --cached`. Loại khóa, chứng chỉ, dữ liệu cá nhân, phiếu thử và môi trường ảo.
+Random Forest học tỷ lệ giữa giá bán thực tế và giá tham chiếu. Ứng dụng chỉ hiện thêm giá đối chiếu khi sai số tuyệt đối trung bình (MAE) thấp hơn cách dùng tỷ lệ trung bình, có thông tin tuổi máy, đủ tín hiệu và đầu vào nằm trong phạm vi dữ liệu đã học.
 
-## Ghi chú phát triển 4.0
+Mô hình chạy trong bộ nhớ và đọc lại dữ liệu khi file CSV thay đổi. Nếu chưa đủ giao dịch, ứng dụng vẫn định giá theo cách thông thường. Giá đối chiếu không bị trừ chi phí lần nữa và không thay thế giá chính trên phiếu.
+Kiểm thử và bàn giao
+Bản KHMT2 dùng requirements-khmt2.txt, trong đó đã có requirements-ml.txt. Giữ lại requirements.txt của nhóm. Nếu máy dùng proxy SOCKS, thư viện socksio đã có trong danh sách cài đặt của KHMT2.
 
-### Dữ liệu và nguồn giá
+Chọn 5 → 1 → 1 để chạy bộ test KHMT2. Nếu thiếu Node.js, chương trình chỉ chạy phần Python. Để chạy toàn bộ test Python trong dự án, dùng lệnh sau.
+.\.venv\Scripts\python.exe -m pytest -q
+Hai file test_vision41.py và test_vision_provider41.py mô phỏng phản hồi Gemini. Các trường hợp iPhone 14 Pro 128 GB và 256 GB dùng nguồn giá giả lập để kiểm tra khóa dung lượng và luồng định giá có ML. Các bài test này không xác nhận hạn mức Gemini hay tình trạng hàng tại cửa hàng.
 
-File `data/retail_20261224.csv` là ảnh chụp dữ liệu ngày 24/12/2026 do nhóm cung cấp, gồm 274 tin, 201 cặp tên máy và dung lượng, 8 hãng. Có 50 tin hết hàng và 4 tin mâu thuẫn giá. Có thể lọc theo cửa hàng, tên máy và tình trạng trên /market. Không dùng trực tiếp các tin này trong giá live hoặc làm nhãn giao dịch.
+Để chạy lại dữ liệu mẫu mà không gọi cửa hàng, chọn 3 → 1. Nếu cần chạy bằng lệnh, bỏ biến LIVE_REPLAY trong phiên PowerShell hiện tại trước khi khởi động.
+Remove-Item Env:LIVE_REPLAY -ErrorAction SilentlyContinue
+.\.venv\Scripts\python.exe -m tests.test_khmt2_backend.start_demo --mode replay --market --port 8003
+Các bài test trình duyệt trong tests/test_khmt2_backend/browser_*.py cần Playwright, Chromium và server chạy đúng chế độ.
+Kết quả kiểm thử
+Phiên bản	Python	Subtests	JavaScript
+v4.1	161 đạt	22 đạt	11 đạt
+v4.3	180 đạt	22 đạt	11 đạt
+Bản v4.3 bổ sung 19 bài test cho menu. Ở v4.1, nhóm đã thử trên Linux với Python 3.12 và Chromium, bao gồm thay ảnh bị Vision từ chối mà vẫn giữ kết quả của 7 bước đo, tạo thẻ, tải PNG, tra cứu, cấp lại QR và tìm giá. Dữ liệu thiết bị, AI và cửa hàng trong các bài thử này là dữ liệu mẫu hoặc giả lập. Kết quả trên chưa xác nhận toàn bộ quy trình trên Windows, iPhone, với key Gemini thật và PostgreSQL của nhóm.
+Chạy demo bằng Docker
+docker build -t retech-khmt2 .
+docker run --rm -p 127.0.0.1:8000:8000 retech-khmt2
+Nếu chưa gắn volume, dữ liệu trong container sẽ mất khi container bị xóa.
+Trước khi đẩy code
+RUN.cmd không chạy lệnh Git. Giữ các script của nhóm trong scripts/ và đọc kỹ trước khi dùng vì 1.ps1 có thể gộp nhánh main, còn 3.ps1 có thể đẩy commit lên remote.
 
-Ban đầu có 76 URL cho 25 phiên bản. Mục 5 → 4 quét trang danh mục trong danh sách miền cho phép, tuân theo robots.txt, chỉ theo liên kết cùng miền hợp lệ, bỏ trang có tham số và kiểm tra lại từng trang sản phẩm bằng bộ đọc hiện có. Chỉ giá niêm yết còn hàng khớp phiên bản và tình trạng mới được thêm. Kết quả nằm trong `data/discovery_report.json` và `data/verified_extra.json`. Nếu không có URL mới đạt yêu cầu, danh sách giữ nguyên. Chạy tiếp mục 5 → 2 để làm mới bảng giá. Tỷ lệ đọc được tính trên các dòng của bản lưu, không phải tỷ lệ hoạt động dài hạn. Số máy có thể định giá phụ thuộc vào dữ liệu truy cập được. Ứng dụng vẫn yêu cầu tối thiểu hai cửa hàng độc lập khi kiểm định thật.
-
-### Đo và đánh giá
-
-- Tùy thiết bị, trình duyệt ghi số điểm chạm đồng thời, độ dao động mức âm, mức hài bậc hai so với âm chính, khoảng cách thời gian lớn nhất giữa các sự kiện nghiêng, chế độ lấy nét và khoảng biến thiên độ chi tiết trong ba khung hình. Mức hài phản ánh cả loa, phòng và mic. Đây không phải phép đo THD đã hiệu chuẩn. Chế độ nét và độ chi tiết chưa chứng minh khả năng tự lấy nét. Điểm chết vẫn do người dùng quan sát.
-- Chỉ báo chống khai sai đối chiếu nền tảng trình duyệt và thương hiệu đọc từ vỏ với model OCR. Máy tính có thể gửi nền tảng không xác định. Bốn tệp ảnh ngoại quan được băm trong chế độ thật. Bộ nhớ của một worker giữ tối đa 4.096 dấu vân tay tệp, tối đa 24 giờ từ khi ghi đầu tiên. Tắt server sẽ mất dấu. Ảnh bị chỉnh sửa có thể vượt kiểm tra. Cảnh báo yêu cầu đối chiếu, không khẳng định gian lận và không tự trừ giá.
-- Điểm thử nghiệm do KHMT2 đề xuất, chưa được hiệu chuẩn bằng dữ liệu kỹ thuật viên. Sức khỏe bắt đầu từ 100, trừ 0/8/22 theo hạng A/B/C, 0,4 cho mỗi điểm phần trăm pin hụt, 20 nếu màn hình báo lỗi và 10 nếu cảnh báo linh kiện. Tái sử dụng gồm 70% điểm sức khỏe và 30% tỷ lệ giá đề xuất trên giá tham chiếu. Không chấm hai điểm này nếu thiếu pin hoặc phép đo chưa kết luận. Tin cậy lấy độ tin cậy ngoại quan nhân 100 rồi trừ 15 mỗi cảnh báo, tối thiểu 0. Chỉ dùng như chỉ báo rà soát.
-- Khi thông tin chưa đủ, ưu tiên kiểm tra thêm. Các kịch bản gồm dùng tiếp, bán lại, sửa chữa, thu hồi linh kiện hoặc tái chế. Lựa chọn giả định sau kiểm tra kỹ thuật chỉ ở trình duyệt, không thay đổi phiếu. Không tự kết luận thải bỏ từ một điểm số.
-- Khối lượng máy trích từ Apple [11 Pro](https://support.apple.com/en-us/111879), [13](https://support.apple.com/en-us/111872), [14 Pro](https://support.apple.com/en-us/111849). Kịch bản trì hoãn thải bỏ tính toàn bộ khối lượng thiết bị tiếp tục dùng. Khi khớp hệ số sản xuất theo đúng phiên bản trong `data/khmt2_evidence.json`, có thể nhập giả định phát thải sửa chữa để tính chênh lệch. Kết quả chỉ tính trong trình duyệt, chưa bao gồm vận chuyển hay giai đoạn sử dụng. Không dùng làm tín chỉ carbon.
-
-### ML giao dịch thật
-
-Mục 5 → 6 tạo file trống `private/sales.csv`. Chỉ nhập giao dịch đã chốt có quyền sử dụng, bỏ mọi thông tin nhận dạng cá nhân. Mỗi giao dịch một dòng, giữ nguyên tiêu đề. CSV theo UTF-8, dấu phẩy, giá nguyên đồng.
-
-| Cột | Nội dung |
-|---|---|
-| sale_id, sold_on | Mã giao dịch ẩn danh duy nhất và ngày YYYY-MM-DD |
-| phone_model, grade | Tên chính xác gồm dung lượng và hạng A, B hoặc C |
-| battery_health, genuine, display_issue | Pin từ 0 đến 100, linh kiện chính hãng và lỗi màn hình dùng 1 có, 0 không |
-| age_months | Tuổi máy 0 đến 240 tháng |
-| market_vnd, sold_vnd | Giá tham chiếu tại thời điểm giao dịch và giá thực bán cùng kênh |
-
-Chạy lại mục 5 → 6 sau khi cập nhật. Ngưỡng thử nghiệm theo từng phiên bản gồm ít nhất 60 giao dịch, 10 ngày có giao dịch và khoảng thời gian tối thiểu 30 ngày. Tách theo thời gian gần 80/20, cần tối thiểu 40 dòng huấn luyện và 10 dòng đánh giá. Random Forest học tỷ lệ giá bán trên giá tham chiếu. Chỉ hiện giá so sánh khi MAE thấp hơn cách dùng tỷ lệ trung bình, có tuổi máy, tín hiệu đủ và đầu vào nằm trong phạm vi dữ liệu. Mô hình được huấn luyện trong bộ nhớ và đọc lại khi CSV thay đổi. Thiếu nhãn thì giữ luồng giá hiện tại. Giá giao dịch thử nghiệm không trừ chi phí thêm và không thay thế giá chính trên phiếu.
-
-### Bàn giao API
-
-Nhóm cần thống nhất bổ sung trước khi gộp. Không đổi tên trường cũ. Payload đo có thể thêm max_contacts, age_months, platform_hint, audio.spread_db, audio.harmonic_db, motion.gap_ms và focus_mode trên khung hình. Module AI có thêm visual_brand và is_valid cho ngoại quan. Phản hồi kiểm định đo có thêm circular gồm điểm, hướng xử lý, cảnh báo, chỉ số đo, chi phí, môi trường và giá đối chiếu. Dữ liệu bổ sung lưu trong khmt2_snapshots qua transaction hiện có. API GET /api/v1/retail-observations phục vụ kho giá tham khảo. Chưa cập nhật DDL chính thức của nhóm. Trước khi merge cần kiểm tra phần thay đổi AI với Quang, frontend và hợp đồng lưu dữ liệu với Nhàng.
-
-## Kiểm tra bản tích hợp 4.1
-
-Bộ kiểm thử đã chạy trên Linux với Python 3.12 và Chromium. Có 161 bài Python, 22 bài kiểm tra con và 11 bài JavaScript đạt. Kiểm tra trình duyệt gồm thay ảnh sau khi Vision từ chối, giữ 7 bước đo, tạo thẻ, tải PNG, tra cứu, cấp lại QR và tìm giá. Dữ liệu thiết bị, kết quả AI và nguồn bán lẻ trong kiểm thử được mô phỏng hoặc dùng bộ mẫu. Hai ca iPhone 14 Pro 128 GB và 256 GB kiểm tra khóa dung lượng với nguồn giả lập, không xác nhận cả hai dung lượng có giá trực tiếp. Máy dùng proxy SOCKS cần socksio, đã thêm vào requirements-khmt2.txt. Chưa xác minh bằng key thật, iPhone thật, Windows hoặc cơ sở dữ liệu PostgreSQL của nhóm.
+Trước khi push lên feat/khmt2-audit-engine, chạy git status và git diff --cached. Kiểm tra để tránh đưa key, chứng chỉ, dữ liệu cá nhân, phiếu thử hoặc môi trường ảo lên Git.
