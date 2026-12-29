@@ -1,10 +1,7 @@
-ReTech Audit | KHMT2 v4.3
-ReTech Audit giúp người dùng kiểm tra tình trạng điện thoại trước khi quyết định dùng tiếp, sửa chữa hay bán lại. Sau khi nhận diện máy và kiểm tra phần cứng, hệ thống ước tính giá bán lại, liệt kê từng khoản khấu trừ và tạo hộ chiếu xanh kèm mã QR.
+ReTech Audit 
 
 Nếu chỉ muốn chạy thử, mở RUN.cmd, chọn 3 → 1 rồi vào ReTech Audit. Chế độ này dùng 5 ảnh có sẵn và giá mẫu, không cần key Gemini.
 
-Ở v4.3, nhóm gom 17 lựa chọn của v4.2 vào 5 mục chính. Phần nhận diện, kiểm tra máy, định giá và lưu phiếu vẫn giữ nguyên nên cửa sổ chạy server có thể hiện v4.2. Người dùng thao tác trên web. Menu bảo trì nằm trong RUN.cmd và chưa có phân quyền riêng.
-Chạy trên Windows
 Máy cần Python 3.13 x64 và Python Launcher. Mở PowerShell và chạy py -3.13 --version để kiểm tra. Nếu đang nâng cấp bằng gói cập nhật v4.3, chép đè 3 file trong gói vào thư mục v4.2. Nếu đã lấy bản v4.3 từ Git thì bỏ qua bước này.
 1. Mở RUN.cmd ở thư mục gốc. Lần đầu chạy cần có mạng để cài thư viện. Những lần sau chương trình dùng lại môi trường đã tạo.
 2. Nhập từng số rồi nhấn Enter. Chọn 0 để quay lại hoặc thoát nếu đang ở menu chính.
