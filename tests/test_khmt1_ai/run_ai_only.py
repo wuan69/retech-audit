@@ -21,7 +21,10 @@ def test_phone_folder(folder_path: str):
     # 1. Chạy OpenCV kiểm tra chất lượng từng ảnh ngoại quan
     print("--- 1. Kiểm tra độ nét & độ sáng (OpenCV) ---")
     for path in exterior_paths:
-        res = validate_image(path)
+        # để thêm cho phép ảnh màn hình (quang)
+        # res = validate_image(path)
+        is_screen = any(k in os.path.basename(path).lower() for k in ("battery", "analytics", "info"))
+        res = validate_image(path, is_screenshot=is_screen)
         status = "ĐẠT" if res["is_valid"] else "LOẠI"
         print(f"[{status}] {os.path.basename(path)}: {res['reason']} (Nét: {res['blur_score']}, Sáng: {res['brightness']})")
 
