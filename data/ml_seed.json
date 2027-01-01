@@ -1,6 +1,26 @@
 {
   "rows": [
     {
+      "model": "POCO F2 Pro 256GB",
+      "url": "https://cellphones.com.vn/poco-f2-pro-cu-tray-xuoc.html",
+      "wear": "Trầy xước",
+      "title": "POCO F2 Pro 256GB - Cũ Trầy Xước",
+      "price": 4100000,
+      "kind": "Niêm yết",
+      "at": "2027-01-01T18:00:00+07:00",
+      "error": ""
+    },
+    {
+      "model": "POCO F2 Pro 256GB",
+      "url": "https://cellphones.com.vn/poco-f2-pro-cu-xuoc-can.html",
+      "wear": "Xước cấn",
+      "title": "POCO F2 Pro 256GB - Cũ Xước Cấn",
+      "price": 3700000,
+      "kind": "Niêm yết",
+      "at": "2027-01-01T18:00:00+07:00",
+      "error": ""
+    },
+    {
       "model": "iPhone 14 Pro 128GB",
       "url": "https://cellphones.com.vn/iphone-14-pro-cu-tray-xuoc.html",
       "wear": "Trầy xước",

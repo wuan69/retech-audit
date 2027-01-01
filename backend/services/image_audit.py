@@ -77,10 +77,16 @@ def process_images(client, uploads, mode, measurements=None, *, details=None):
     try:
         with TemporaryDirectory(prefix="retech-") as tmp:
             paths = [save_image(f, n, Path(tmp)) for f, n in zip(uploads, FIELDS)]
+            # sửa để ảnh chụp màn hình được chấp nhận (quang)
+            # if mode=="real":
+            #     from backend.ai_engine import validate_image
+            #     for image in paths:
+            #         if not validate_image(str(image))["is_valid"]:
+            #             raise HTTPException(422, f"Ảnh {image.stem} chưa đạt chất lượng.")
             if mode=="real":
                 from backend.ai_engine import validate_image
                 for image in paths:
-                    if not validate_image(str(image))["is_valid"]:
+                    if not validate_image(str(image), is_screenshot=(image.stem == "battery"))["is_valid"]:
                         raise HTTPException(422, f"Ảnh {image.stem} chưa đạt chất lượng.")
             result = replay(paths) if mode == "replay" else analyze(paths)
             raw = accepted(result)

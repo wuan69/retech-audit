@@ -114,7 +114,10 @@ def validate_single_image(
 
     with TemporaryDirectory(prefix="retech-check-") as tmp:
         path = save_image(file, slot, Path(tmp))
-        result = validate_image(str(path))
+        # sửa trả về khi ảnh là chụp màn hình 
+        # result = validate_image(str(path))
+        # Chỉ bỏ qua check sáng/tối cho ảnh battery (chụp màn hình hoặc chụp lại qua máy thứ 2)
+        result = validate_image(str(path), is_screenshot=(slot == "battery"))
     return {"slot": slot, **result}
 
 

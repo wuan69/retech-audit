@@ -1,6 +1,10 @@
 {
   "as_of": "2026-12-23",
   "repairs": {
+    "POCO F2 Pro": {
+      "battery": [450000, "Pin linh kiện chuẩn", "https://dienthoaivui.com.vn/"],
+      "screen": [1800000, "Màn hình AMOLED", "https://dienthoaivui.com.vn/"]
+    },
     "iPhone 11 Pro": {
       "battery": [920000, "Pisen chuẩn", "https://dienthoaivui.com.vn/the-san-pham/pisen"],
       "screen": [1250000, "GENA A+", "https://dienthoaivui.com.vn/thay-man-hinh-iphone-11-pro"]
